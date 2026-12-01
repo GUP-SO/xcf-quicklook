@@ -566,4 +566,25 @@ final class RendererTests: XCTestCase {
         let bytes = try XCTUnwrap(image.dataProvider?.data as Data?)
         XCTAssertEqual(Array(bytes.prefix(8)), [255, 0, 0, 255, 0, 0, 0, 0])
     }
+
+    // MARK: - QuickLook support
+
+    func testImageFromURL() throws {
+        let url = try XCTUnwrap(Bundle.module.url(forResource: "rgb8-two-layers", withExtension: "xcf", subdirectory: "Fixtures"))
+        let image = try XCFQuickLook.image(contentsOf: url, maxPixelSize: 64)
+        XCTAssertEqual(image.width, 64)
+        XCTAssertEqual(image.height, 43)
+    }
+
+    func testPNGData() throws {
+        let url = try XCTUnwrap(Bundle.module.url(forResource: "rgb8-two-layers", withExtension: "xcf", subdirectory: "Fixtures"))
+        let image = try XCFQuickLook.image(contentsOf: url, maxPixelSize: 16)
+        let data = try XCFQuickLook.pngData(image)
+        XCTAssertEqual(Array(data.prefix(4)), [0x89, 0x50, 0x4E, 0x47])
+    }
+
+    func testMissingFileThrows() {
+        let url = URL(fileURLWithPath: "/nonexistent/definitely-missing.xcf")
+        XCTAssertThrowsError(try XCFQuickLook.image(contentsOf: url, maxPixelSize: 64))
+    }
 }
