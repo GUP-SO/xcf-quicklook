@@ -1,0 +1,135 @@
+name: XCFQuickLook
+options:
+  bundleIdPrefix: nl.gupbeheer
+  deploymentTarget:
+    macOS: "13.0"
+  createIntermediateGroups: true
+configFiles:
+  Debug: Configs/Base.xcconfig
+  Release: Configs/Base.xcconfig
+packages:
+  XCFKit:
+    path: Packages/XCFKit
+targets:
+  XCFQuickLook:
+    type: application
+    platform: macOS
+    sources:
+      - App
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: XCF Quick Look
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.graphics-design
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        NSHumanReadableCopyright: Copyright © 2026 GUP-SO. MIT License.
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: org.gimp.xcf
+            UTTypeDescription: GIMP image
+            UTTypeConformsTo:
+              - public.image
+              - public.data
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - xcf
+              public.mime-type:
+                - image/x-xcf
+    entitlements:
+      path: App/App.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+    settings:
+      base:
+        PRODUCT_NAME: "XCF Quick Look"
+        PRODUCT_BUNDLE_IDENTIFIER: nl.gupbeheer.xcfquicklook
+        MARKETING_VERSION: 0.1.0
+        CURRENT_PROJECT_VERSION: 1
+        GENERATE_INFOPLIST_FILE: NO
+    dependencies:
+      - target: XCFThumbnail
+        embed: true
+      - target: XCFPreview
+        embed: true
+      - package: XCFKit
+  XCFThumbnail:
+    type: app-extension
+    platform: macOS
+    sources:
+      - ThumbnailExtension
+    info:
+      path: ThumbnailExtension/Info.plist
+      properties:
+        CFBundleDisplayName: XCF Thumbnail
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.quicklook.thumbnail
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ThumbnailProvider
+          NSExtensionAttributes:
+            QLSupportedContentTypes:
+              - org.gimp.xcf
+            QLThumbnailMinimumDimension: 0
+    entitlements:
+      path: ThumbnailExtension/ThumbnailExtension.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.files.user-selected.read-only: true
+    settings:
+      base:
+        PRODUCT_NAME: XCFThumbnail
+        PRODUCT_BUNDLE_IDENTIFIER: nl.gupbeheer.xcfquicklook.thumbnail
+        MARKETING_VERSION: 0.1.0
+        CURRENT_PROJECT_VERSION: 1
+        GENERATE_INFOPLIST_FILE: NO
+    dependencies:
+      - package: XCFKit
+      - sdk: QuickLookThumbnailing.framework
+  XCFPreview:
+    type: app-extension
+    platform: macOS
+    sources:
+      - PreviewExtension
+    info:
+      path: PreviewExtension/Info.plist
+      properties:
+        CFBundleDisplayName: XCF Preview
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.quicklook.preview
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).PreviewProvider
+          NSExtensionAttributes:
+            QLSupportedContentTypes:
+              - org.gimp.xcf
+            QLSupportsSearchableItems: false
+            QLIsDataBasedPreview: true
+    entitlements:
+      path: PreviewExtension/PreviewExtension.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.files.user-selected.read-only: true
+    settings:
+      base:
+        PRODUCT_NAME: XCFPreview
+        PRODUCT_BUNDLE_IDENTIFIER: nl.gupbeheer.xcfquicklook.preview
+        MARKETING_VERSION: 0.1.0
+        CURRENT_PROJECT_VERSION: 1
+        GENERATE_INFOPLIST_FILE: NO
+    dependencies:
+      - package: XCFKit
+      - sdk: Quartz.framework
+schemes:
+  XCFQuickLook:
+    build:
+      targets:
+        XCFQuickLook: all
+        XCFThumbnail: all
+        XCFPreview: all
+    run:
+      config: Debug
+    archive:
+      config: Release
