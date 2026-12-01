@@ -2,6 +2,10 @@ import XCTest
 import CZlib
 @testable import XCFKit
 
+private extension Array where Element == UInt8 {
+    func repeated(_ n: Int) -> [UInt8] { (0..<n).flatMap { _ in self } }
+}
+
 final class TileDecoderTests: XCTestCase {
     private func hierarchy(_ w: Int, _ h: Int, bpp: Int = 1) -> XCFHierarchy {
         XCFHierarchy(width: w, height: h, bpp: bpp, tileOffsets: [], tileDataEnd: 0)
@@ -151,5 +155,41 @@ final class TileDecoderTests: XCTestCase {
             total += try walk(doc.layers, doc)
         }
         XCTAssertGreaterThan(total, 0)
+    }
+
+    private func docWithTail(_ tail: [UInt8]) throws -> (XCFDocument, Int) {
+        var b = XCFBuilder(version: 11, width: 4, height: 4, compression: .rle)
+        b.addLayer(LayerSpec(name: "L", width: 4, height: 4, type: 1, pixels: [UInt8](repeating: 1, count: 64)))
+        var data = b.build()
+        let start = data.count
+        data.append(contentsOf: tail)
+        return (try XCFDocument(data: data), start)
+    }
+
+    func testRLEZeroLengthOpsBounded() throws {
+        // 64-byte tile (4x4, bpp 4): cap is 192 bytes; valid data only after 300 bytes of no-op ops.
+        let noops: [UInt8] = [UInt8]([128, 0, 0]).repeated(100)
+        let plane: [UInt8] = [240] + [UInt8](repeating: 9, count: 16)
+        let tail: [UInt8] = noops + plane.repeated(4)
+        let (doc, start) = try docWithTail(tail)
+        let h = XCFHierarchy(width: 4, height: 4, bpp: 4, tileOffsets: [start], tileDataEnd: doc.data.count)
+        let t0 = Date()
+        XCTAssertThrowsError(try decodeTile(index: 0, hierarchy: h, in: doc)) { XCTAssertEqual($0 as? XCFError, .truncated) }
+        XCTAssertLessThan(Date().timeIntervalSince(t0), 1)
+    }
+
+    func testNonMonotonicOffsetsCapped() throws {
+        // 128x64 bpp 1: two tiles, expected 4096, cap 8256 bytes past the start.
+        let tail: [UInt8] = [UInt8]([128, 0, 0]).repeated(9000) + [UInt8]([127, 0, 128, 7]).repeated(32)
+        let (doc, start) = try docWithTail(tail)
+        let h = XCFHierarchy(width: 128, height: 64, bpp: 1, tileOffsets: [start, start - 10], tileDataEnd: doc.data.count)
+        XCTAssertThrowsError(try decodeTile(index: 0, hierarchy: h, in: doc)) { XCTAssertEqual($0 as? XCFError, .truncated) }
+    }
+
+    func testTileRectHugeIndexDoesNotTrap() {
+        let h = hierarchy(150, 100)
+        for i in [Int.max, Int.min, 6, -1] {
+            XCTAssertEqual(tileRect(index: i, hierarchy: h).width, 0)
+        }
     }
 }

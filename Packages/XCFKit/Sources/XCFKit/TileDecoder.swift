@@ -14,15 +14,15 @@ private let tileSize = 64
 /// Rectangle of tile `index` (row-major, 64x64 tiles; edge tiles are clipped). Zero-size when `index`
 /// does not address a tile of a non-empty hierarchy.
 func tileRect(index: Int, hierarchy: XCFHierarchy) -> TileRect {
-    guard hierarchy.width > 0, hierarchy.height > 0, index >= 0 else {
-        return TileRect(x: 0, y: 0, width: 0, height: 0)
-    }
+    let empty = TileRect(x: 0, y: 0, width: 0, height: 0)
+    guard hierarchy.width > 0, hierarchy.height > 0, index >= 0,
+          hierarchy.width <= Int.max - tileSize, hierarchy.height <= Int.max - tileSize else { return empty }
     let tilesX = (hierarchy.width + tileSize - 1) / tileSize
+    let tilesY = (hierarchy.height + tileSize - 1) / tileSize
+    let (total, overflow) = tilesX.multipliedReportingOverflow(by: tilesY)
+    guard !overflow, index < total else { return empty }
     let x = (index % tilesX) * tileSize
     let y = (index / tilesX) * tileSize
-    guard x < hierarchy.width, y < hierarchy.height else {
-        return TileRect(x: 0, y: 0, width: 0, height: 0)
-    }
     return TileRect(x: x, y: y,
                     width: min(tileSize, hierarchy.width - x),
                     height: min(tileSize, hierarchy.height - y))
@@ -48,6 +48,10 @@ func decodeTile(index: Int, hierarchy: XCFHierarchy, in document: XCFDocument) t
         end = hierarchy.tileOffsets[index + 1]
     }
     end = min(end, data.count)
+    // Cap the range: covers GIMP's <=1.5x RLE and zlib worst-case expansion, and bounds the cost of
+    // hostile non-monotonic pointers and zero-length RLE ops.
+    let (cap, capOverflow) = start.addingReportingOverflow(expected * 2 + 64)
+    if !capOverflow { end = min(end, cap) }
     guard start >= 0, start < end else { throw XCFError.truncated }
 
     return try data.withUnsafeBytes { raw -> [UInt8] in
@@ -69,34 +73,38 @@ func decodeRaw(_ src: UnsafeBufferPointer<UInt8>, expected: Int) throws -> [UInt
 
 func decodeRLE(_ src: UnsafeBufferPointer<UInt8>, pixels: Int, bpp: Int) throws -> [UInt8] {
     var out = [UInt8](repeating: 0, count: pixels * bpp)
+    let n = src.count
     var pos = 0
-    func next() throws -> Int {
-        guard pos < src.count else { throw XCFError.truncated }
-        defer { pos += 1 }
-        return Int(src[pos])
-    }
-    for plane in 0..<bpp {
-        var filled = 0
-        while filled < pixels {
-            let op = try next()
-            var count: Int
-            var literal = false
-            switch op {
-            case 0...126: count = op + 1
-            case 127: count = try next() << 8; count |= try next()
-            case 128: count = try next() << 8; count |= try next(); literal = true
-            default: count = 256 - op; literal = true
+    try out.withUnsafeMutableBufferPointer { dst in
+        for plane in 0..<bpp {
+            var filled = 0
+            while filled < pixels {
+                guard pos < n else { throw XCFError.truncated }
+                let op = Int(src[pos]); pos += 1
+                let count: Int
+                let literal: Bool
+                if op <= 126 {
+                    count = op + 1; literal = false
+                } else if op >= 129 {
+                    count = 256 - op; literal = true
+                } else {
+                    guard n - pos >= 2 else { throw XCFError.truncated }
+                    count = Int(src[pos]) << 8 | Int(src[pos + 1]); pos += 2
+                    literal = op == 128
+                }
+                guard count <= pixels - filled else { throw XCFError.corrupt("RLE run exceeds tile") }
+                var o = filled * bpp + plane
+                if literal {
+                    guard count <= n - pos else { throw XCFError.truncated }
+                    for i in 0..<count { dst[o] = src[pos + i]; o += bpp }
+                    pos += count
+                } else {
+                    guard pos < n else { throw XCFError.truncated }
+                    let v = src[pos]; pos += 1
+                    for _ in 0..<count { dst[o] = v; o += bpp }
+                }
+                filled += count
             }
-            guard count <= pixels - filled else { throw XCFError.corrupt("RLE run exceeds tile") }
-            if literal {
-                guard count <= src.count - pos else { throw XCFError.truncated }
-                for i in 0..<count { out[(filled + i) * bpp + plane] = src[pos + i] }
-                pos += count
-            } else {
-                let v = UInt8(try next())
-                for i in 0..<count { out[(filled + i) * bpp + plane] = v }
-            }
-            filled += count
         }
     }
     return out
