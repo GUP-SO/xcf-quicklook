@@ -7,8 +7,8 @@ final class ThumbnailProvider: QLThumbnailProvider {
         for request: QLFileThumbnailRequest,
         _ handler: @escaping (QLThumbnailReply?, Error?) -> Void
     ) {
-        let maxPoints = max(request.maximumSize.width, request.maximumSize.height)
-        let maxPixelSize = Int(maxPoints * request.scale)
+        let maxPixelSize = Self.pixelSize(
+            points: max(request.maximumSize.width, request.maximumSize.height), scale: request.scale)
         let limits = Limits(deadline: Date().addingTimeInterval(8))
         do {
             let image = try XCFQuickLook.image(
@@ -25,6 +25,14 @@ final class ThumbnailProvider: QLThumbnailProvider {
         } catch {
             handler(nil, error)
         }
+    }
+
+    /// Requested pixel size, clamped to 1...16384; non-finite (NaN, infinite) requests fall back to 1
+    /// instead of trapping in the `Int` conversion.
+    private static func pixelSize(points: CGFloat, scale: CGFloat) -> Int {
+        let pixels = points * scale
+        guard pixels.isFinite else { return 1 }
+        return Int(min(max(pixels, 1), 16_384))
     }
 
     private static func aspectFit(_ size: CGSize, into box: CGSize) -> CGSize {
