@@ -668,12 +668,12 @@ xcf-quicklook/
 
 **Security flag:** none
 
-- [ ] **Step 1: Write failing tests.**
+- [x] **Step 1: Write failing tests.**
   - `testImageFromURL`: the `rgb8-two-layers` fixture URL at 64 → a CGImage 64×43 (aspect-fit of 150×100).
   - `testPNGData`: the output begins with the bytes `89 50 4E 47`.
   - `testMissingFileThrows`: a nonexistent URL throws.
-- [ ] **Step 2: Run** `swift test --package-path Packages/XCFKit --filter RendererTests`. Expected: FAIL. Then implement `QuickLookSupport.swift` (PNG via `CGImageDestinationCreateWithData`, type `public.png`) and re-run. Expected: PASS.
-- [ ] **Step 3: Implement the extensions.**
+- [x] **Step 2: Run** `swift test --package-path Packages/XCFKit --filter RendererTests`. Expected: FAIL. Then implement `QuickLookSupport.swift` (PNG via `CGImageDestinationCreateWithData`, type `public.png`) and re-run. Expected: PASS.
+- [x] **Step 3: Implement the extensions.**
   - Thumbnail:
     - `maxPixelSize = Int(max(request.maximumSize.width, request.maximumSize.height) * request.scale)`
     - Render with `XCFQuickLook.image`.
@@ -683,7 +683,7 @@ xcf-quicklook/
   - Preview:
     - Render at 2048.
     - `QLPreviewReply(dataOfContentType: .png, contentSize: CGSize(width: image.width, height: image.height)) { _ in try XCFQuickLook.pngData(image) }`
-- [ ] **Step 4: Build, install and verify end-to-end.**
+- [x] **Step 4: Build, install and verify end-to-end.**
   ```bash
   xcodegen generate
   xcodebuild -scheme XCFQuickLook -configuration Debug -derivedDataPath build build
@@ -696,8 +696,8 @@ xcf-quicklook/
   qlmanage -p Packages/XCFKit/Tests/XCFKitTests/Fixtures/rgb8-two-layers.xcf
   ```
   Expected: 5 PNGs in `build/ql/` that match the reference PNGs when you look at them; the preview window shows the image.
-- [ ] **Step 5: Corrupt-file check.** Run `head -c 200 Fixtures/rgb8-two-layers.xcf > /tmp/broken.xcf; qlmanage -t -o build/ql /tmp/broken.xcf`. Expected: no thumbnail produced, no crash report in `~/Library/Logs/DiagnosticReports/` mentioning `XCFThumbnail`.
-- [ ] **Step 6: Commit.** `git add -A && git commit -m "feat: render XCF files in Quick Look thumbnail and preview extensions"`
+- [x] **Step 5: Corrupt-file check.** Run `head -c 200 Fixtures/rgb8-two-layers.xcf > /tmp/broken.xcf; qlmanage -t -o build/ql /tmp/broken.xcf`. Expected: no thumbnail produced, no crash report in `~/Library/Logs/DiagnosticReports/` mentioning `XCFThumbnail`.
+- [x] **Step 6: Commit.** `git add -A && git commit -m "feat: render XCF files in Quick Look thumbnail and preview extensions"`
 
 ### Task 14: Host app UI and icon
 
@@ -711,7 +711,7 @@ xcf-quicklook/
 
 **Security flag:** none
 
-- [ ] **Step 1: Write the UI (content step).** A single window, about 480 wide. Contents:
+- [x] **Step 1: Write the UI (content step).** A single window, about 480 wide. Contents:
   - The app icon and the title "XCF Quick Look".
   - Text: "Adds Finder thumbnails and Quick Look previews for GIMP .xcf files."
   - A status row:
@@ -719,14 +719,14 @@ xcf-quicklook/
     - Otherwise: "Installed. Select an .xcf file in Finder and press Space."
   - A section "Previews not showing?" with the steps "Open System Settings → General → Login Items & Extensions → Quick Look and enable XCF Quick Look", plus a button "Open Extensions Settings" that opens `x-apple.systempreferences:com.apple.ExtensionsPreferences`.
   - A footer link "Source code & help" → `https://github.com/GUP-SO/xcf-quicklook`, and the version from `CFBundleShortVersionString`.
-- [ ] **Step 2: Make the icon.** `scripts/make-icon.swift` draws, using CoreGraphics:
+- [x] **Step 2: Make the icon.** `scripts/make-icon.swift` draws, using CoreGraphics:
   - A rounded-square canvas-colored background.
   - A stack of three offset translucent "layer" rectangles (orange, teal, slate).
   - The text "XCF" in bold.
 
   It writes 16, 32, 64, 128, 256, 512 and 1024 px PNGs plus `Contents.json` into the appiconset. No GIMP logo or Wilber. Run `swift scripts/make-icon.swift App/Assets.xcassets/AppIcon.appiconset`.
-- [ ] **Step 3: Build and check.** `xcodegen generate && xcodebuild -scheme XCFQuickLook -configuration Debug -derivedDataPath build build`. Expected: BUILD SUCCEEDED. Install it, open it, and screenshot the window (`screencapture -l` or ask the user) for README use.
-- [ ] **Step 4: Commit.** `git add -A && git commit -m "feat: host app with setup instructions and app icon"`
+- [x] **Step 3: Build and check.** `xcodegen generate && xcodebuild -scheme XCFQuickLook -configuration Debug -derivedDataPath build build`. Expected: BUILD SUCCEEDED. Install it, open it, and screenshot the window (`screencapture -l` or ask the user) for README use.
+- [x] **Step 4: Commit.** `git add -A && git commit -m "feat: host app with setup instructions and app icon"`
 
 ---
 
