@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-and-test:
+    # Pinned image (not macos-latest) so Xcode/SDK changes never land unannounced.
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select default Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode.app
+          xcodebuild -version
+
+      - name: Test XCFKit (debug)
+        run: swift test --package-path Packages/XCFKit
+
+      - name: Test XCFKit robustness and fixtures (release)
+        # Large-fixture tests only run in release mode.
+        run: swift test --package-path Packages/XCFKit -c release -Xswiftc -enable-testing --filter "RobustnessTests|FixtureTests"
+
+      - name: Install xcodegen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build (unsigned)
+        run: xcodebuild -scheme XCFQuickLook -configuration Release -derivedDataPath build CODE_SIGNING_ALLOWED=NO build

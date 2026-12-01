@@ -4,6 +4,10 @@ options:
   deploymentTarget:
     macOS: "13.0"
   createIntermediateGroups: true
+settings:
+  base:
+    MARKETING_VERSION: 0.1.0
+    CURRENT_PROJECT_VERSION: 1
 configFiles:
   Debug: Configs/Base.xcconfig
   Release: Configs/Base.xcconfig
@@ -44,8 +48,6 @@ targets:
       base:
         PRODUCT_NAME: "XCF Quick Look"
         PRODUCT_BUNDLE_IDENTIFIER: nl.gupbeheer.xcfquicklook
-        MARKETING_VERSION: 0.1.0
-        CURRENT_PROJECT_VERSION: 1
         GENERATE_INFOPLIST_FILE: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     dependencies:
@@ -82,8 +84,6 @@ targets:
       base:
         PRODUCT_NAME: XCFThumbnail
         PRODUCT_BUNDLE_IDENTIFIER: nl.gupbeheer.xcfquicklook.thumbnail
-        MARKETING_VERSION: 0.1.0
-        CURRENT_PROJECT_VERSION: 1
         GENERATE_INFOPLIST_FILE: NO
     dependencies:
       - package: XCFKit
@@ -117,8 +117,6 @@ targets:
       base:
         PRODUCT_NAME: XCFPreview
         PRODUCT_BUNDLE_IDENTIFIER: nl.gupbeheer.xcfquicklook.preview
-        MARKETING_VERSION: 0.1.0
-        CURRENT_PROJECT_VERSION: 1
         GENERATE_INFOPLIST_FILE: NO
     dependencies:
       - package: XCFKit
