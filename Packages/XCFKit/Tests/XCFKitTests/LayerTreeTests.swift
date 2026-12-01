@@ -63,10 +63,12 @@ final class LayerTreeTests: XCTestCase {
     }
 
     func testTileCount() throws {
-        let l = try doc([spec("a", w: 150, h: 100)]).layers[0]
+        let d = try doc([spec("a", w: 150, h: 100)])
+        let l = d.layers[0]
         XCTAssertEqual(l.hierarchy?.tileOffsets.count, 6)
         XCTAssertEqual(l.hierarchy?.bpp, 4)
-        XCTAssertLessThanOrEqual(l.hierarchy?.tileDataEnd ?? Int.max, 1 << 30)
+        let h = try XCTUnwrap(l.hierarchy)
+        XCTAssertEqual(h.tileDataEnd, min(d.data.count, try XCTUnwrap(h.tileOffsets.last) + 64 * 64 * h.bpp * 2))
     }
 
     func testMaskParsed() throws {
@@ -167,6 +169,28 @@ final class LayerTreeTests: XCTestCase {
                 XCTAssertEqual(l.hasAlpha, t % 2 == 1, "v\(v) t\(t)")
                 XCTAssertEqual(l.hierarchy?.tileOffsets.count, 2)
             }
+        }
+    }
+
+    func testSharedHierarchyAmplificationRejected() throws {
+        // Layer 0 has 100 tiles; 59 tiny layers get their header size and hptr patched to share it.
+        var b = XCFBuilder(version: 3, width: 6400, height: 1, baseType: .gray, compression: .none)
+        b.addLayer(spec("big", w: 6400, h: 1, type: 2))
+        for i in 1..<60 { b.addLayer(spec("l\(i)", w: 1, h: 1, type: 2)) }
+        var raw = Array(b.build())
+        let offsets = try XCFDocument(data: Data(raw)).layerOffsets
+        func hierarchyOffset(_ layer: Int, _ pat: [UInt8]) throws -> Int {
+            try XCTUnwrap((offsets[layer]..<raw.count - 12).first { Array(raw[$0..<$0 + 12]) == pat })
+        }
+        let shared = try hierarchyOffset(0, be32(6400) + be32(1) + be32(1))
+        for i in 1..<60 {
+            let h = try hierarchyOffset(i, be32(1) + be32(1) + be32(1))
+            let at = try XCTUnwrap((offsets[i]..<raw.count - 4).first { Array(raw[$0..<$0 + 4]) == be32(UInt32(h)) })
+            raw.replaceSubrange(at..<at + 4, with: be32(UInt32(shared)))
+            raw.replaceSubrange(offsets[i]..<offsets[i] + 4, with: be32(6400))
+        }
+        XCTAssertThrowsError(try XCFDocument(data: Data(raw))) {
+            XCTAssertEqual($0 as? XCFError, .limitExceeded("tile pointers"))
         }
     }
 
