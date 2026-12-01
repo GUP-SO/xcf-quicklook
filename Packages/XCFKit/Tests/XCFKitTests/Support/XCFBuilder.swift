@@ -31,6 +31,8 @@ struct LayerSpec {
     var pixels: [UInt8]
     /// Grayscale mask bytes; must be width*height*bytesPerComponent of the image precision.
     var mask: [UInt8]? = nil
+    /// Skip the opacity/visible/mode/offset properties so tests can exercise parser defaults.
+    var omitStandardProperties = false
 }
 
 /// Writes synthetic XCF files for tests. Layer pixel data is written uncompressed or with
@@ -162,10 +164,12 @@ struct XCFBuilder {
             let bpp = layerBpp(type: spec.type)
             buf += Self.be32(UInt32(spec.width)) + Self.be32(UInt32(spec.height)) + Self.be32(UInt32(spec.type))
             buf += Self.string(spec.name)
-            buf += Self.property(6, Self.be32(spec.opacity))
-            buf += Self.property(8, Self.be32(spec.visible ? 1 : 0))
-            if let mode = spec.mode { buf += Self.property(7, Self.be32(mode)) }
-            buf += Self.property(15, Self.be32(UInt32(bitPattern: Int32(spec.offset.x))) + Self.be32(UInt32(bitPattern: Int32(spec.offset.y))))
+            if !spec.omitStandardProperties {
+                buf += Self.property(6, Self.be32(spec.opacity))
+                buf += Self.property(8, Self.be32(spec.visible ? 1 : 0))
+                if let mode = spec.mode { buf += Self.property(7, Self.be32(mode)) }
+                buf += Self.property(15, Self.be32(UInt32(bitPattern: Int32(spec.offset.x))) + Self.be32(UInt32(bitPattern: Int32(spec.offset.y))))
+            }
             for (t, p) in spec.extraProperties { buf += Self.property(t, p) }
             buf += Self.property(0, [])
             let hptrAt = buf.count

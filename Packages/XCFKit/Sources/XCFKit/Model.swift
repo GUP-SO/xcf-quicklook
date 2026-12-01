@@ -70,5 +70,41 @@ public struct Precision: Equatable {
     }
 }
 
-/// Placeholder; replaced by the full layer model in the layer-tree task.
-public struct XCFLayer {}
+/// Location of the tile data of one pixel array (layer or mask), with its level-0 tile offsets.
+public struct XCFHierarchy {
+    public let width: Int
+    public let height: Int
+    public let bpp: Int
+    /// Absolute file offsets of the tiles in row-major order.
+    public let tileOffsets: [Int]
+    /// Upper bound for the end of the last tile: `min(data.count, lastTileOffset + 64*64*bpp*2)`.
+    public let tileDataEnd: Int
+}
+
+public struct XCFChannel {
+    public let width: Int
+    public let height: Int
+    public let hierarchy: XCFHierarchy
+}
+
+public struct XCFLayer {
+    public let name: String
+    public let width: Int
+    public let height: Int
+    public let hasAlpha: Bool
+    public let x: Int
+    public let y: Int
+    public let opacity: Float
+    public let visible: Bool
+    public let mode: UInt32
+    public let compositeMode: Int32?
+    public let compositeSpace: Int32?
+    public let blendSpace: Int32?
+    public let isGroup: Bool
+    public let isFloatingSelection: Bool
+    public let applyMask: Bool
+    public let mask: XCFChannel?
+    public let hierarchy: XCFHierarchy?
+    /// Children of a group layer, top-to-bottom.
+    public var children: [XCFLayer]
+}
