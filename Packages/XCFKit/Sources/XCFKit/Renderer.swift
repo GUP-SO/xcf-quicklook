@@ -423,11 +423,10 @@ private struct RenderContext {
     let budget: DecodeBudget
 }
 
-/// Counts decoded tiles (layers and masks) against `Limits.maxDecodedTiles` and rendered layers,
-/// and checks the deadline for each.
+/// Counts decoded tiles (layers and masks) against `Limits.maxDecodedTiles`, and checks the
+/// deadline for every decoded tile and every rendered layer.
 private final class DecodeBudget {
     private var decoded = 0
-    private(set) var layerSteps = 0
     private let maxTiles: Int
     private let deadline: Date?
 
@@ -442,9 +441,8 @@ private final class DecodeBudget {
         try checkDeadline()
     }
 
-    /// Counts one layer of a stack and checks the deadline.
+    /// Called once per layer of a stack; checks the deadline.
     func step() throws {
-        layerSteps += 1
         try checkDeadline()
     }
 

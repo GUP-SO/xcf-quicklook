@@ -92,8 +92,17 @@ struct ByteReader {
     /// after the same bounds and terminator checks, without being copied.
     mutating func string(maxDecodedBytes: Int) throws -> String {
         let (start, contentEnd, e) = try stringBounds()
-        let n = min(contentEnd - start, max(0, maxDecodedBytes))
+        var n = min(contentEnd - start, max(0, maxDecodedBytes))
         let s = data.startIndex + start
+        // When cut short, back up to a UTF-8 character boundary: never end on a partial character
+        // (continuation bytes are 0b10xxxxxx; a character is at most 4 bytes).
+        if n < contentEnd - start {
+            var backed = 0
+            while n > 0, backed < 3, data[s + n] & 0xC0 == 0x80 {
+                n -= 1
+                backed += 1
+            }
+        }
         let value = data[s..<(s + n)].withUnsafeBytes {
             String(decoding: $0.assumingMemoryBound(to: UInt8.self), as: UTF8.self)
         }

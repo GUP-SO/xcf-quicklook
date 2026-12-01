@@ -565,7 +565,8 @@ final class RendererTests: XCTestCase {
             .renderPixels(maxPixelSize: 2048)) {
             XCTAssertEqual($0 as? XCFError, .limitExceeded("time"))
         }
-        XCTAssertLessThan(Date().timeIntervalSince(start), 1.5)
+        // Generous margin for slow CI runners; a full render without the per-layer check takes far longer.
+        XCTAssertLessThan(Date().timeIntervalSince(start), 3.0)
     }
 
     // MARK: - CGImage

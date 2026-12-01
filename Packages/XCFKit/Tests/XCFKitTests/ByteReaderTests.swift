@@ -76,6 +76,19 @@ final class ByteReaderTests: XCTestCase {
         }
     }
 
+    func testStringPrefixNeverSplitsUTF8Character() throws {
+        // "aé" + "b" = 61 C3 A9 62; cutting after 2 bytes would split "é" (C3 A9).
+        var r = reader([0, 0, 0, 5, 0x61, 0xC3, 0xA9, 0x62, 0])
+        XCTAssertEqual(try r.string(maxDecodedBytes: 2), "a")
+        XCTAssertEqual(r.offset, 9)
+        // A cut that lands on a character boundary keeps the whole character.
+        var whole = reader([0, 0, 0, 5, 0x61, 0xC3, 0xA9, 0x62, 0])
+        XCTAssertEqual(try whole.string(maxDecodedBytes: 3), "aé")
+        // A 4-byte character (U+1F600, F0 9F 98 80) cut after 2 or 3 bytes is dropped entirely.
+        var emoji = reader([0, 0, 0, 6, 0x41, 0xF0, 0x9F, 0x98, 0x80, 0])
+        XCTAssertEqual(try emoji.string(maxDecodedBytes: 4), "A")
+    }
+
     func testSkipString() throws {
         var r = reader([0, 0, 0, 3, 0x68, 0x69, 0, 0, 0, 0, 0, 7])
         try r.skipString()

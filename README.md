@@ -66,7 +66,7 @@ Tested against files saved by GIMP 3.2; older XCF versions and zlib-compressed f
 - Color management is basic: ICC profiles are ignored and the output is treated as sRGB.
 - Channels, paths, guides, selections and text/vector metadata are ignored. The stored pixels of each layer are used, so text layers show their last rendered pixels.
 - Files that use unknown or unsupported compression are not rendered; Finder shows its default icon.
-- Files larger than 2 GB, and files larger than 256 MB on network volumes, are not rendered and show the default icon.
+- Files larger than 2 GiB, and files larger than 256 MiB on volumes that are not known to be local (such as network shares), are not rendered and show the default icon.
 - Not distributed through the Mac App Store.
 
 ## Building from source
