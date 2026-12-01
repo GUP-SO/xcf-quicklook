@@ -202,8 +202,8 @@ xcf-quicklook/
 
 **Security flag:** none
 
-- [ ] **Step 1: Write `scripts/make-fixtures.sh`.** It finds the GIMP console binary (`ls /Applications/GIMP*.app/Contents/MacOS/`; use `gimp-console*` if present, else `gimp* -i`). It then runs the Python script headless with `--batch-interpreter=python-fu-eval -b "exec(open('scripts/make_fixtures.py').read())" -b "Gimp.quit()"`, writing into `Packages/XCFKit/Tests/XCFKitTests/Fixtures/`. Exit non-zero if any expected file is missing.
-- [ ] **Step 2: Write `scripts/make_fixtures.py`.** Use the GIMP 3 GI API (`gi.repository.Gimp`). Draw content only with deterministic rectangle selections + solid fills, plus linear gradient fills; no randomness. Every canvas is 150×100 unless stated, so partial tiles get exercised. Create these fixtures:
+- [x] **Step 1: Write `scripts/make-fixtures.sh`.** It finds the GIMP console binary (`ls /Applications/GIMP*.app/Contents/MacOS/`; use `gimp-console*` if present, else `gimp* -i`). It then runs the Python script headless with `--batch-interpreter=python-fu-eval -b "exec(open('scripts/make_fixtures.py').read())" -b "Gimp.quit()"`, writing into `Packages/XCFKit/Tests/XCFKitTests/Fixtures/`. Exit non-zero if any expected file is missing.
+- [x] **Step 2: Write `scripts/make_fixtures.py`.** Use the GIMP 3 GI API (`gi.repository.Gimp`). Draw content only with deterministic rectangle selections + solid fills, plus linear gradient fills; no randomness. Every canvas is 150×100 unless stated, so partial tiles get exercised. Create these fixtures:
 
   | Name | Content |
   |---|---|
@@ -226,8 +226,8 @@ xcf-quicklook/
   | `group-bottom-multiply` | A group whose bottommost child is in multiply mode |
   | `large` | 5000×4000 RGB, 2 layers of flat-color rectangles (keeps the file small). Write only `.xcf`; no PNG needed. |
 
-- [ ] **Step 3: Run and verify.** Run `scripts/make-fixtures.sh`. Expected: exit 0. For each name, `head -c 13 NAME.xcf` prints `gimp xcf ` followed by a version tag. Write `Fixtures/README.md` listing each fixture's version tag (`head -c 13 Fixtures/*.xcf`) and how to regenerate.
-- [ ] **Step 4: Commit.** `git add -A && git commit -m "test: GIMP-generated XCF fixtures with reference PNGs"`
+- [x] **Step 3: Run and verify.** Run `scripts/make-fixtures.sh`. Expected: exit 0. For each name, `head -c 13 NAME.xcf` prints `gimp xcf ` followed by a version tag. Write `Fixtures/README.md` listing each fixture's version tag (`head -c 13 Fixtures/*.xcf`) and how to regenerate.
+- [x] **Step 4: Commit.** `git add -A && git commit -m "test: GIMP-generated XCF fixtures with reference PNGs"`
 
 ### Task 4: ByteReader and Limits
 
@@ -243,7 +243,7 @@ xcf-quicklook/
 
 **Security flag:** security (all untrusted-input access goes through this type)
 
-- [ ] **Step 1: Write failing tests.**
+- [x] **Step 1: Write failing tests.**
   - `testU32BigEndian`: bytes `[0x00,0x00,0x01,0x02]` → `u32() == 258`.
   - `testI32Negative`: `[0xFF,0xFF,0xFF,0xFE]` → `-2`.
   - `testF32`: bytes of big-endian `0.5` → `0.5`.
@@ -255,10 +255,10 @@ xcf-quicklook/
   - `testHugeStringLength`: length `0xFFFFFFFF` → throws `.truncated` (no allocation).
   - `testSeekOutOfRange`: `seek(to: count + 1)` throws `.invalidOffset(count + 1)`.
   - `testNegativePointer64`: high bit set → throws `.invalidOffset`.
-- [ ] **Step 2: Run.** `swift test --package-path Packages/XCFKit --filter ByteReaderTests`. Expected: FAIL (types missing).
-- [ ] **Step 3: Implement** both files. Use overflow-checked `offset + n` via `addingReportingOverflow`. A pointer that is > `Int.max` or > `count` throws `.invalidOffset`. Invalid UTF-8 decodes lossily.
-- [ ] **Step 4: Run tests.** Expected: PASS.
-- [ ] **Step 5: Commit.** `git commit -am "feat(XCFKit): bounds-checked ByteReader and limits"` (add the new files first).
+- [x] **Step 2: Run.** `swift test --package-path Packages/XCFKit --filter ByteReaderTests`. Expected: FAIL (types missing).
+- [x] **Step 3: Implement** both files. Use overflow-checked `offset + n` via `addingReportingOverflow`. A pointer that is > `Int.max` or > `count` throws `.invalidOffset`. Invalid UTF-8 decodes lossily.
+- [x] **Step 4: Run tests.** Expected: PASS.
+- [x] **Step 5: Commit.** `git commit -am "feat(XCFKit): bounds-checked ByteReader and limits"` (add the new files first).
 
 ### Task 5: Header, properties and test builder
 
@@ -280,7 +280,7 @@ xcf-quicklook/
 
 **Does NOT cover:** CinePaint versions (tag `v100`+) → `.unsupportedVersion`. Versions above 26 are parsed best-effort, not rejected.
 
-- [ ] **Step 1: Write the test helper `XCFBuilder`.**
+- [x] **Step 1: Write the test helper `XCFBuilder`.**
   - Init: `init(version: Int, width: Int, height: Int, baseType: BaseType = .rgb, precisionCode: UInt32? = nil, compression: Compression = .rle)`.
   - Methods:
     - `addImageProperty(type: UInt32, payload: [UInt8], declaredLength: UInt32? = nil)`
@@ -293,7 +293,7 @@ xcf-quicklook/
     - Writes the effect-pointer terminator when `version >= 20`.
     - Writes tiles uncompressed or RLE. For RLE, use literal runs only: opcode `256 - n` followed by `n` bytes, n ≤ 128, one stream per byte position.
     - Writes no dummy levels (hierarchy = level pointer + 0).
-- [ ] **Step 2: Write failing tests.**
+- [x] **Step 2: Write failing tests.**
   - `testRejectsNonXCF`: `Data("hello world!!".utf8)` throws `.notXCF`.
   - `testVersionTags`:
     - "file" → 0; "v003" → 3; "v011" → 11; "v026" → 26.
@@ -316,8 +316,8 @@ xcf-quicklook/
   - `testDuplicatePropertyLaterWins`: two compression properties `[1]`, then `[2]` → `.zlib`.
   - `testDimensionLimit`: width 300_000 throws `.limitExceeded`.
   - `testZeroDimension`: width 0 throws `.corrupt`.
-- [ ] **Step 3: Run.** `swift test --package-path Packages/XCFKit --filter DocumentTests`. Expected: FAIL.
-- [ ] **Step 4: Implement.** Header layout: 9 bytes `gimp xcf `, 4-byte version tag, `0`, then width, height, base_type, then precision (version ≥ 4). Then the image property list, then the layer pointer list (store the offsets for Task 6), then the channel list (ignored). Pointer size is 8 when version ≥ 11. Property parsing:
+- [x] **Step 3: Run.** `swift test --package-path Packages/XCFKit --filter DocumentTests`. Expected: FAIL.
+- [x] **Step 4: Implement.** Header layout: 9 bytes `gimp xcf `, 4-byte version tag, `0`, then width, height, base_type, then precision (version ≥ 4). Then the image property list, then the layer pointer list (store the offsets for Task 6), then the channel list (ignored). Pointer size is 8 when version ≥ 11. Property parsing:
   - Read `type`, `length`.
   - For property IDs with fixed native payloads, read the native size and ignore `length`. Native sizes:
     - 4 bytes: 6 opacity, 33 float opacity, 8 visible, 11 apply mask, 7 mode, 35/36/37 composite mode/space/blend space
@@ -329,8 +329,8 @@ xcf-quicklook/
   - 30 item path is a list of `length/4` uint32s.
   - Everything else: skip `length` bytes.
   - `0` ends the list.
-- [ ] **Step 5: Run tests.** Expected: PASS.
-- [ ] **Step 6: Commit.** `git add -A && git commit -m "feat(XCFKit): parse header, precision and property lists"`
+- [x] **Step 5: Run tests.** Expected: PASS.
+- [x] **Step 6: Commit.** `git add -A && git commit -m "feat(XCFKit): parse header, precision and property lists"`
 
 ### Task 6: Layer tree
 
@@ -350,7 +350,7 @@ xcf-quicklook/
 
 **Does NOT cover:** effects (pointer list read and ignored); channels outside masks; floating selections are parsed but flagged (the renderer skips them).
 
-- [ ] **Step 1: Write failing tests** (using `XCFBuilder`).
+- [x] **Step 1: Write failing tests** (using `XCFBuilder`).
   - `testSingleLayerProperties`: layer "bg" 10×8, type 1, offset (−3, 4), opacity 128, mode 28, visible.
     - x == −3, y == 4, opacity ≈ 128/255 (±0.001), mode 28, `hasAlpha`.
     - `hierarchy.tileOffsets.count == 1`.
@@ -372,8 +372,8 @@ xcf-quicklook/
   - `testLayerPointerPastEnd`: layer pointer = data.count + 10 throws `.invalidOffset`.
   - `testHierarchyBppMismatch`: hierarchy bpp 3 for an RGBA 8-bit layer throws `.corrupt`.
   - `testFixturesParse`: every `Fixtures/*.xcf` parses without throwing. `rgb8-two-layers` has 2 roots with the top layer at offset (−20, 50); `group-nested` contains a group inside a group.
-- [ ] **Step 2: Run** `swift test --package-path Packages/XCFKit --filter DocumentTests`. Expected: the new tests FAIL.
-- [ ] **Step 3: Implement.**
+- [x] **Step 2: Run** `swift test --package-path Packages/XCFKit --filter DocumentTests`. Expected: the new tests FAIL.
+- [x] **Step 3: Implement.**
   - Layer struct: width, height, type, name, properties, hptr, mptr; then the effect pointers until 0 when version ≥ 20.
   - Channel (mask) struct: width, height, name, properties, hptr.
   - Hierarchy: width, height, bpp, level pointer (ignore the dummy levels).
@@ -390,8 +390,8 @@ xcf-quicklook/
   ```
 
   Store groups in a dictionary keyed by `[UInt32]`, holding indices into a flat array. Assemble the nested structs at the end. Depth = `p.count`, checked against `maxGroupDepth`.
-- [ ] **Step 4: Run tests.** Expected: PASS.
-- [ ] **Step 5: Commit.** `git add -A && git commit -m "feat(XCFKit): parse layers, masks, hierarchies and group tree"`
+- [x] **Step 4: Run tests.** Expected: PASS.
+- [x] **Step 5: Commit.** `git add -A && git commit -m "feat(XCFKit): parse layers, masks, hierarchies and group tree"`
 
 ### Task 7: Tile decoding
 
@@ -408,7 +408,7 @@ xcf-quicklook/
 
 **Security flag:** security
 
-- [ ] **Step 1: Write failing tests.**
+- [x] **Step 1: Write failing tests.**
   - `testTileRects`: 150×100 → index 2 = (128, 0, 22, 64); index 5 = (128, 64, 22, 36).
   - `testRLEShortRun`: bpp 1, 4 px, stream `[3, 0x7F]` → `[0x7F ×4]`.
   - `testRLELongRun`: bpp 1, 300 px (a 20×15 tile): `[127, 0x01, 0x2C, 0x09]` → 300 × `0x09`.
@@ -421,14 +421,14 @@ xcf-quicklook/
   - `testZlibWrongSize`: decompressed length ≠ expected → `.corrupt`.
   - `testRaw`: uncompressed tile → identical bytes.
   - `testFixtureTileDecodes`: decode all tiles of every layer in `rgb8-two-layers` and `float-linear` without throwing.
-- [ ] **Step 2: Run** `swift test --package-path Packages/XCFKit --filter TileDecoderTests`. Expected: FAIL.
-- [ ] **Step 3: Implement.**
+- [x] **Step 2: Run** `swift test --package-path Packages/XCFKit --filter TileDecoderTests`. Expected: FAIL.
+- [x] **Step 3: Implement.**
   - Encoded tile bounds: `[offset_i, offset_{i+1})`, or `[offset_last, tileDataEnd)` for the last tile.
   - RLE: per-byte-plane streams as in the spec (opcodes 0–126, 127, 128, 129–255); write into an interleaved output at `pixel*bpp + plane`.
   - zlib: `uncompress` from `libz` into a buffer of the exact expected size; require `Z_OK` and an exact length.
   - Raw: copy `w*h*bpp` bytes.
-- [ ] **Step 4: Run tests.** Expected: PASS.
-- [ ] **Step 5: Commit.** `git add -A && git commit -m "feat(XCFKit): raw, RLE and zlib tile decoding"`
+- [x] **Step 4: Run tests.** Expected: PASS.
+- [x] **Step 5: Commit.** `git add -A && git commit -m "feat(XCFKit): raw, RLE and zlib tile decoding"`
 
 ### Task 8: Pixel conversion and color spaces
 
@@ -447,7 +447,7 @@ xcf-quicklook/
 
 **Security flag:** none
 
-- [ ] **Step 1: Write failing tests.**
+- [x] **Step 1: Write failing tests.**
   - `testSrgbRoundTrip`: for v in stride(0, 1, 0.05), `linearToSrgb(srgbToLinear(v))` ≈ v (±1e-5); `srgbToLinear(0.5)` ≈ 0.214041 (±1e-5).
   - `testHalf`:
     - 0x3C00 → 1.0; 0xC000 → −2.0; 0x7BFF → 65504
@@ -461,10 +461,10 @@ xcf-quicklook/
   - `testIndexedAlphaThreshold`: colormap `[(255,0,0)]`, pixels `[0, 127]` → alpha 0; `[0, 128]` → (1, 0, 0, 1).
   - `testIndexedOutOfRange`: index 5 with a 1-entry colormap → (0, 0, 0, 1).
   - `testMask16`: `0xFFFF` → 1.0; `0x0000` → 0.0.
-- [ ] **Step 2: Run** `swift test --package-path Packages/XCFKit --filter PixelFormatTests`. Expected: FAIL.
-- [ ] **Step 3: Implement.** Component decode by `bytesPerComponent` and `isFloat`: uint8/16/32 normalized by the max value; half via `halfToFloat`; float32/float64 from big-endian bit patterns. Apply `srgbToLinear` to color components when `!isLinear`; never to alpha. Use a 256-entry lookup table for the 8-bit gamma path.
-- [ ] **Step 4: Run tests.** Expected: PASS.
-- [ ] **Step 5: Commit.** `git add -A && git commit -m "feat(XCFKit): pixel format conversion for all precisions"`
+- [x] **Step 2: Run** `swift test --package-path Packages/XCFKit --filter PixelFormatTests`. Expected: FAIL.
+- [x] **Step 3: Implement.** Component decode by `bytesPerComponent` and `isFloat`: uint8/16/32 normalized by the max value; half via `halfToFloat`; float32/float64 from big-endian bit patterns. Apply `srgbToLinear` to color components when `!isLinear`; never to alpha. Use a 256-entry lookup table for the 8-bit gamma path.
+- [x] **Step 4: Run tests.** Expected: PASS.
+- [x] **Step 5: Commit.** `git add -A && git commit -m "feat(XCFKit): pixel format conversion for all precisions"`
 
 ### Task 9: Renderer — Normal mode with downsampling
 
@@ -485,7 +485,7 @@ xcf-quicklook/
 
 **Does NOT cover:** blend modes other than Normal; groups (rendered as Normal layers in this task: children composited into their own buffer); masks on groups (Task 11).
 
-- [ ] **Step 1: Write failing tests.**
+- [x] **Step 1: Write failing tests.**
   - `testTargetSize`:
     - 4000×2000 at max 1024 → (1024, 512)
     - 100×50 at 1024 → (100, 50) (never upscale)
@@ -504,8 +504,8 @@ xcf-quicklook/
     - `gray8`, `indexed`, `zlib` (if present)
     - every precision fixture
     - `mode-normal`, `mode-normal-legacy`
-- [ ] **Step 2: Run** `swift test --package-path Packages/XCFKit --filter "RendererTests|FixtureTests"`. Expected: FAIL.
-- [ ] **Step 3: Implement.**
+- [x] **Step 2: Run** `swift test --package-path Packages/XCFKit --filter "RendererTests|FixtureTests"`. Expected: FAIL.
+- [x] **Step 3: Implement.**
   - Target size: fit within `maxPixelSize`, never upscale, minimum 1 per side, then apply the working-bytes shrink.
   - Canvas buffer: `[SIMD4<Float>]` of the target size, linear light, premultiplied while accumulating, transparent at start.
   - Per layer, bottom to top; skip hidden, floating-selection, zero-size and fully off-canvas layers.
@@ -526,8 +526,8 @@ xcf-quicklook/
   - Target size rule: `scale = min(1, Double(maxPixelSize) / Double(max(W, H)))`, `w = max(1, Int((Double(W) * scale).rounded()))`, same for h.
   - Compositing (Normal only in this task): un-premultiply the layer pixel and multiply its alpha by `layer.opacity`. Convert backdrop and layer color into the composite space: linear when `abs(layer.compositeSpace ?? 2) == 1`, otherwise perceptual (sRGB curve). Composite with union: `oa = la + ia − la·ia; out = oa > 0 ? (la·b + ia·(1−la)·a) / oa : 0`. Convert back to linear. Task 10 later replaces this with the general mode/composite dispatch.
   - Output: convert the canvas to straight alpha and apply `linearToSrgb` → `RenderedImage`. `render` packs it into an 8-bit premultiplied `CGImage`.
-- [ ] **Step 4: Run tests.** Expected: PASS. If a precision fixture fails only on the linear-vs-perceptual compositing of a semi-transparent layer, check `PROP_COMPOSITE_SPACE` handling before loosening any tolerance.
-- [ ] **Step 5: Commit.** `git add -A && git commit -m "feat(XCFKit): downsampling renderer with Normal compositing"`
+- [x] **Step 4: Run tests.** Expected: PASS. If a precision fixture fails only on the linear-vs-perceptual compositing of a semi-transparent layer, check `PROP_COMPOSITE_SPACE` handling before loosening any tolerance.
+- [x] **Step 5: Commit.** `git add -A && git commit -m "feat(XCFKit): downsampling renderer with Normal compositing"`
 
 ### Task 10: Blend modes, composite modes and spaces
 
