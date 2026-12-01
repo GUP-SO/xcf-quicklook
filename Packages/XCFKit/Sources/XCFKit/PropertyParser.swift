@@ -25,7 +25,8 @@ enum Property {
 struct PropertyList {
     /// Parses properties until the end marker. Every iteration consumes at least 8 bytes,
     /// so the loop terminates on any input (running out of data throws `.truncated`).
-    static func parse(_ r: inout ByteReader, context: PropertyContext) throws -> [Property] {
+    /// `version` is the XCF file version; it selects version-dependent layouts (e.g. PROP_USER_UNIT).
+    static func parse(_ r: inout ByteReader, context: PropertyContext, version: Int = Int.max) throws -> [Property] {
         var result: [Property] = []
         while true {
             let type = try r.u32()
@@ -34,12 +35,12 @@ struct PropertyList {
                 if length != 0 { try r.skip(Int(length)) }
                 return result
             }
-            result.append(try parseOne(&r, type: type, length: length, context: context))
+            result.append(try parseOne(&r, type: type, length: length, context: context, version: version))
         }
     }
 
     private static func parseOne(
-        _ r: inout ByteReader, type: UInt32, length: UInt32, context: PropertyContext
+        _ r: inout ByteReader, type: UInt32, length: UInt32, context: PropertyContext, version: Int
     ) throws -> Property {
         switch (context, type) {
         case (.image, 1):
@@ -89,6 +90,36 @@ struct PropertyList {
             path.reserveCapacity(Int(length) / 4)
             for _ in 0..<(Int(length) / 4) { path.append(try r.u32()) }
             return .itemPath(path)
+        case (.image, 24):
+            // Declared length is wrong in all GIMP releases: parse the fields and discard them.
+            _ = try r.f32()
+            _ = try r.u32()
+            for _ in 0..<3 { _ = try r.string() }
+            if version < 21 {
+                _ = try r.string()
+                _ = try r.string()
+            }
+            return .unknown(type: 24)
+        case (.image, 23):
+            // GIMP does not validate plength: parse structurally, bounding counts by remaining bytes.
+            _ = try r.u32()
+            let n = Int(try r.u32())
+            // A path takes at least 4 (name) + 4 + 1 + 4 + 4 + 4 + 4 bytes.
+            guard n <= (r.count - r.offset) / 25 else { throw XCFError.truncated }
+            for _ in 0..<n {
+                _ = try r.string()
+                _ = try r.u32()
+                _ = try r.u8()
+                _ = try r.u32()
+                let np = Int(try r.u32())
+                let pathVersion = try r.u32()
+                guard (1...3).contains(pathVersion) else { throw XCFError.corrupt("path version \(pathVersion)") }
+                if pathVersion >= 2 { _ = try r.u32() }
+                if pathVersion == 3 { _ = try r.u32() }
+                guard np <= (r.count - r.offset) / 12 else { throw XCFError.truncated }
+                try r.skip(np * 12)
+            }
+            return .unknown(type: 23)
         default:
             try r.skip(Int(length))
             return .unknown(type: type)

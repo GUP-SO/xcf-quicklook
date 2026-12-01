@@ -44,7 +44,7 @@ public struct XCFDocument {
 
         var compression = Compression.none
         var colormap: [SIMD3<UInt8>] = []
-        for property in try PropertyList.parse(&r, context: .image) {
+        for property in try PropertyList.parse(&r, context: .image, version: version) {
             switch property {
             case .compression(let c):
                 guard let value = Compression(rawValue: c) else {

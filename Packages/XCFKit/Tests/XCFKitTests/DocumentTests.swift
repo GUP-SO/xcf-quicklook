@@ -153,6 +153,56 @@ final class DocumentTests: XCTestCase {
         }
     }
 
+    private func str(_ s: String) -> [UInt8] {
+        u32(UInt32(s.utf8.count + 1)) + Array(s.utf8) + [0]
+    }
+
+    func testUserUnitWrongLengthPre21() throws {
+        var b = XCFBuilder(version: 20, width: 4, height: 4)
+        let payload = u32(0x3F80_0000) + u32(2) + str("id") + str("sym") + str("abb") + str("single") + str("plural")
+        b.addImageProperty(type: 24, payload: payload, declaredLength: 3)
+        b.addImageProperty(type: 17, payload: [2])
+        XCTAssertEqual(try XCFDocument(data: b.build()).compression, .zlib)
+    }
+
+    func testUserUnitV21() throws {
+        var b = XCFBuilder(version: 21, width: 4, height: 4)
+        let payload = u32(0x3F80_0000) + u32(2) + str("name") + str("sym") + str("abb")
+        b.addImageProperty(type: 24, payload: payload, declaredLength: 100)
+        b.addImageProperty(type: 17, payload: [2])
+        XCTAssertEqual(try XCFDocument(data: b.build()).compression, .zlib)
+    }
+
+    func testPathsWrongLength() throws {
+        var b = XCFBuilder(version: 12, width: 4, height: 4)
+        let point = u32(0) + u32(0x3F80_0000) + u32(0x4000_0000)
+        let path = str("p") + u32(0) + [4] + u32(1) + u32(2) + u32(3) + u32(1) + u32(0) + point + point
+        b.addImageProperty(type: 23, payload: u32(0) + u32(1) + path, declaredLength: 5)
+        b.addImageProperty(type: 17, payload: [2])
+        XCTAssertEqual(try XCFDocument(data: b.build()).compression, .zlib)
+    }
+
+    func testPathsHugeCountTruncated() {
+        var b = XCFBuilder(version: 12, width: 4, height: 4)
+        b.addImageProperty(type: 23, payload: u32(0) + u32(0xFFFF_FFFF))
+        assertThrows(.truncated, b.build())
+    }
+
+    func testPathsBadVersionCorrupt() {
+        var b = XCFBuilder(version: 12, width: 4, height: 4)
+        let path = str("p") + u32(0) + [4] + u32(1) + u32(0) + u32(9)
+        b.addImageProperty(type: 23, payload: u32(0) + u32(1) + path)
+        XCTAssertThrowsError(try XCFDocument(data: b.build())) {
+            guard case XCFError.corrupt = $0 else { return XCTFail("\($0)") }
+        }
+    }
+
+    func testBuilderZlibTilesAreValid() {
+        var b = XCFBuilder(version: 12, width: 2, height: 2, compression: .zlib)
+        b.addLayer(LayerSpec(name: "L", width: 2, height: 2, type: 1, pixels: [UInt8](repeating: 9, count: 16)))
+        XCTAssertNoThrow(try XCFDocument(data: b.build()))
+    }
+
     // Property-level tests
 
     private func parse(_ bytes: [UInt8], _ ctx: PropertyContext) throws -> [Property] {

@@ -1,6 +1,23 @@
 import Foundation
 @testable import XCFKit
 
+// libz is linked into XCFKit; declare compress2 directly since no module map is exposed.
+@_silgen_name("compress2")
+private func zlibCompress2(_ dest: UnsafeMutablePointer<UInt8>, _ destLen: UnsafeMutablePointer<UInt>,
+                           _ source: UnsafePointer<UInt8>, _ sourceLen: UInt, _ level: Int32) -> Int32
+
+private func zlibCompress(_ input: [UInt8]) -> [UInt8] {
+    var capacity = UInt(input.count + input.count / 1000 + 64)
+    var out = [UInt8](repeating: 0, count: Int(capacity))
+    let status = input.withUnsafeBufferPointer { src in
+        out.withUnsafeMutableBufferPointer { dst in
+            zlibCompress2(dst.baseAddress!, &capacity, src.baseAddress!, UInt(input.count), 6)
+        }
+    }
+    precondition(status == 0, "zlib compress2 failed")
+    return Array(out.prefix(Int(capacity)))
+}
+
 struct LayerSpec {
     var name: String
     var width: Int
@@ -12,6 +29,7 @@ struct LayerSpec {
     var mode: UInt32? = nil
     var extraProperties: [(UInt32, [UInt8])] = []
     var pixels: [UInt8]
+    /// Grayscale mask bytes; must be width*height*bytesPerComponent of the image precision.
     var mask: [UInt8]? = nil
 }
 
@@ -74,7 +92,8 @@ struct XCFBuilder {
     }
 
     private func encodeTile(_ tile: [UInt8], bpp: Int) -> [UInt8] {
-        guard compression == .rle else { return tile }
+        if compression == .none { return tile }
+        if compression == .zlib { return zlibCompress(tile) }
         var out: [UInt8] = []
         let n = tile.count / bpp
         for c in 0..<bpp {
@@ -160,7 +179,7 @@ struct XCFBuilder {
                 buf += Self.property(0, [])
                 let mh = buf.count
                 buf += ptr(0)
-                let hier = writeHierarchy(&buf, width: spec.width, height: spec.height, bpp: 1, pixels: mask)
+                let hier = writeHierarchy(&buf, width: spec.width, height: spec.height, bpp: bytesPerComponent, pixels: mask)
                 buf.replaceSubrange(mh..<(mh + pointerSize), with: ptr(hier))
                 buf.replaceSubrange((hptrAt + pointerSize)..<(hptrAt + 2 * pointerSize), with: ptr(maskAt))
             }
