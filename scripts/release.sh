@@ -27,7 +27,8 @@ BRANCH="$(git rev-parse --abbrev-ref HEAD)"
 [[ "$BRANCH" == "main" ]] || die "must release from main (current branch: $BRANCH)"
 
 # 3. Developer ID identity.
-if ! security find-identity -v -p codesigning | grep -q "Developer ID Application"; then
+IDENTITIES="$(security find-identity -v -p codesigning || true)"
+if ! grep -q "Developer ID Application" <<<"$IDENTITIES"; then
   cat >&2 <<'MSG'
 error: no "Developer ID Application" signing identity found in the keychain.
 Create one in Xcode: Settings > Accounts > select your team > Manage Certificates >
@@ -38,8 +39,40 @@ MSG
 fi
 
 # Publish prerequisites, checked before any slow work so we fail early.
+LOCAL_XCCONFIG="Configs/Local.xcconfig"
+[[ -f "$LOCAL_XCCONFIG" ]] || die "$LOCAL_XCCONFIG is missing (copy Configs/Local.xcconfig.example)"
+TEAM_ID="$(sed -n -E 's/^[[:space:]]*DEVELOPMENT_TEAM[[:space:]]*=[[:space:]]*([A-Z0-9]+)[[:space:]]*$/\1/p' "$LOCAL_XCCONFIG" | head -n 1)"
+[[ -n "$TEAM_ID" ]] || die "$LOCAL_XCCONFIG does not define DEVELOPMENT_TEAM"
+
 gh auth status >/dev/null 2>&1 || die "gh is not authenticated (run: gh auth login)"
-git remote get-url origin >/dev/null 2>&1 || die "git remote 'origin' does not exist"
+ORIGIN_URL="$(git remote get-url origin 2>/dev/null)" || die "git remote 'origin' does not exist"
+[[ "$ORIGIN_URL" =~ ^(git@github\.com:|https://github\.com/)GUP-SO/xcf-quicklook(\.git)?/?$ ]] \
+  || die "origin ($ORIGIN_URL) is not GUP-SO/xcf-quicklook"
+
+# Release only what is pushed: HEAD must equal origin/main.
+git fetch origin
+[[ "$(git rev-parse HEAD)" == "$(git rev-parse origin/main 2>/dev/null || echo none)" ]] \
+  || die "HEAD does not equal origin/main; push (or pull) first"
+
+# The tag and release must not exist yet (absence is the success path).
+if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then die "local tag v$VERSION already exists"; fi
+if git ls-remote --exit-code --tags origin "v$VERSION" >/dev/null 2>&1; then die "remote tag v$VERSION already exists"; fi
+if gh release view "v$VERSION" --repo GUP-SO/xcf-quicklook >/dev/null 2>&1; then die "GitHub release v$VERSION already exists"; fi
+
+# Submit to the notary service; on failure print the notary log before exiting.
+notarize() {
+  local file="$1" out id status
+  out="$(xcrun notarytool submit "$file" --keychain-profile "$NOTARY_PROFILE" --wait --output-format json)" || true
+  echo "$out"
+  id="$(sed -n -E 's/.*"id"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' <<<"$out" | head -n 1)"
+  status="$(sed -n -E 's/.*"status"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' <<<"$out" | head -n 1)"
+  if [[ "$status" != "Accepted" ]]; then
+    if [[ -n "$id" ]]; then
+      xcrun notarytool log "$id" --keychain-profile "$NOTARY_PROFILE" || true
+    fi
+    die "notarization of $file failed (status: ${status:-unknown})"
+  fi
+}
 
 rm -rf "$REL"
 mkdir -p "$REL"
@@ -63,7 +96,7 @@ codesign --verify --deep --strict "$APP"
 
 # 9-11. Notarize and staple the app.
 ditto -c -k --keepParent "$APP" "$REL/notarize.zip"
-xcrun notarytool submit "$REL/notarize.zip" --keychain-profile "$NOTARY_PROFILE" --wait
+notarize "$REL/notarize.zip"
 xcrun stapler staple "$APP"
 
 # 12. Distribution zip (contains the stapled app).
@@ -74,15 +107,26 @@ ditto -c -k --keepParent "$APP" "$ZIP"
 DMG="$REL/XCF-Quick-Look-$VERSION.dmg"
 hdiutil create -volname "$APP_NAME" -srcfolder "$APP" -ov -format UDZO "$DMG"
 
+# Sign the dmg with the Developer ID identity of our team, before notarizing.
+DMG_IDENTITY="$(grep "Developer ID Application" <<<"$IDENTITIES" | grep "($TEAM_ID)" | head -n 1 | sed -n -E 's/^[[:space:]]*[0-9]+\)[[:space:]]+([0-9A-F]+)[[:space:]].*/\1/p')"
+[[ -n "$DMG_IDENTITY" ]] || die "no Developer ID Application identity for team $TEAM_ID"
+codesign --sign "$DMG_IDENTITY" --timestamp "$DMG"
+
 # 14. Notarize and staple the dmg.
-xcrun notarytool submit "$DMG" --keychain-profile "$NOTARY_PROFILE" --wait
+notarize "$DMG"
 xcrun stapler staple "$DMG"
 
 # 15. Gatekeeper assessment must say accepted + Notarized Developer ID.
-SPCTL_OUT="$(spctl -a -vv -t install "$APP" 2>&1)" || { echo "$SPCTL_OUT" >&2; die "spctl rejected the app"; }
+# Deviation from the brief: "-t exec" is the right assessment type for an .app
+# ("-t install" is for installer packages).
+SPCTL_OUT="$(spctl -a -vv -t exec "$APP" 2>&1)" || { echo "$SPCTL_OUT" >&2; die "spctl rejected the app"; }
 echo "$SPCTL_OUT"
 grep -q "accepted" <<<"$SPCTL_OUT" || die "spctl did not report 'accepted'"
 grep -q "source=Notarized Developer ID" <<<"$SPCTL_OUT" || die "spctl did not report 'source=Notarized Developer ID'"
+
+DMG_OUT="$(spctl -a -vv -t open --context context:primary-signature "$DMG" 2>&1)" || { echo "$DMG_OUT" >&2; die "spctl rejected the dmg"; }
+echo "$DMG_OUT"
+grep -q "accepted" <<<"$DMG_OUT" || die "spctl did not report 'accepted' for the dmg"
 
 # 16. Checksum.
 SHA="$(shasum -a 256 "$ZIP" | cut -d' ' -f1)"
@@ -111,6 +155,7 @@ gh release create "v$VERSION" "$ZIP" "$DMG" \
   --repo GUP-SO/xcf-quicklook --title "XCF Quick Look $VERSION" --generate-notes
 
 # 20. Update the Homebrew tap.
+rm -rf build/tap
 gh repo clone GUP-SO/homebrew-tap build/tap
 mkdir -p build/tap/Casks
 cat > build/tap/Casks/xcf-quicklook.rb <<CASK
@@ -127,6 +172,10 @@ cask "xcf-quicklook" do
 end
 CASK
 git -C build/tap add Casks/xcf-quicklook.rb
-git -C build/tap commit -m "xcf-quicklook $VERSION"
-git -C build/tap push
+if git -C build/tap diff --cached --quiet; then
+  echo "Tap cask already up to date; nothing to commit."
+else
+  git -C build/tap commit -m "xcf-quicklook $VERSION"
+  git -C build/tap push origin HEAD
+fi
 echo "Released v$VERSION."

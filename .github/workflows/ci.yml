@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   build-and-test:
     # Pinned image (not macos-latest) so Xcode/SDK changes never land unannounced.
@@ -11,10 +14,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Select default Xcode
-        run: |
-          sudo xcode-select -s /Applications/Xcode.app
-          xcodebuild -version
+      - name: Show Xcode version (runner default)
+        run: xcodebuild -version
 
       - name: Test XCFKit (debug)
         run: swift test --package-path Packages/XCFKit
