@@ -6,5 +6,6 @@ struct XCFQuickLookApp: App {
         WindowGroup {
             ContentView()
         }
+        .windowResizability(.contentSize)
     }
 }
