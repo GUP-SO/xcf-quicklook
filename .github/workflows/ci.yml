@@ -9,8 +9,15 @@ permissions:
 
 jobs:
   build-and-test:
-    # Pinned image (not macos-latest) so Xcode/SDK changes never land unannounced.
-    runs-on: macos-15
+    # Pinned images (not macos-latest) so Xcode/SDK changes never land unannounced.
+    #  - xcode-27: macOS 27 + Xcode 27, the toolchain releases are built with (GitHub "public preview" image).
+    #  - macos-26: stable macOS 26 + Xcode 26.x, for contributors on the current stable Xcode.
+    name: build-and-test (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [xcode-27, macos-26]
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
 
