@@ -113,8 +113,8 @@ xcf-quicklook/
 
 **Security flag:** none
 
-- [ ] **Step 1: Install tools.** Run `brew install xcodegen`. GIMP 3.2.8 is already installed at `/Applications/GIMP.app` (console binary `Contents/MacOS/gimp-console`); do not reinstall it. Verify: `xcodegen --version` prints a version; `ls /Applications/GIMP.app` succeeds.
-- [ ] **Step 2: Write files.**
+- [x] **Step 1: Install tools.** Run `brew install xcodegen`. GIMP 3.2.8 is already installed at `/Applications/GIMP.app` (console binary `Contents/MacOS/gimp-console`); do not reinstall it. Verify: `xcodegen --version` prints a version; `ls /Applications/GIMP.app` succeeds.
+- [x] **Step 2: Write files.**
   - `LICENSE`: standard MIT text, `Copyright (c) 2026 GUP-SO`.
   - `.gitignore`: `.DS_Store`, `build/`, `.build/`, `*.xcodeproj/`, `xcuserdata/`, `Configs/Local.xcconfig`, `DerivedData/`, `.superpowers/`, `project-map.md`, `session-log.md`, `state.md`, `known-issues.md` (keep existing lines if the file already exists).
   - `README.md` stub: title "XCF Quick Look" plus the line "Finder thumbnails and Quick Look previews for GIMP `.xcf` files on macOS. Work in progress."
@@ -122,9 +122,9 @@ xcf-quicklook/
   - `Configs/Base.xcconfig`: `MACOSX_DEPLOYMENT_TARGET = 13.0`, `ARCHS = $(ARCHS_STANDARD)`, `ENABLE_HARDENED_RUNTIME = YES`, `CODE_SIGN_STYLE = Automatic`, last line `#include? "Local.xcconfig"`.
   - `Configs/Local.xcconfig.example`: `DEVELOPMENT_TEAM = XXXXXXXXXX`.
   - `Configs/Local.xcconfig`: the real team ID. Get it from the `OU=` field of `security find-certificate -c "Apple Development" -p | openssl x509 -noout -subject`.
-- [ ] **Step 3: Write the scaffold test.** All test files in this package start with `@testable import XCFKit`, so internal types and memberwise initializers (e.g. `Limits(maxLayers: 2)`) are usable. `testErrorEquatable`: `XCTAssertEqual(XCFError.truncated, .truncated)`; `XCTAssertNotEqual(XCFError.invalidOffset(1), .invalidOffset(2))`.
-- [ ] **Step 4: Verify.** Run `swift test --package-path Packages/XCFKit`. Expected: PASS (1 test).
-- [ ] **Step 5: Commit.** `git add -A && git commit -m "chore: scaffold repository, MIT license, XCFKit package"`. Verify first with `git status` that `Configs/Local.xcconfig` is NOT staged.
+- [x] **Step 3: Write the scaffold test.** All test files in this package start with `@testable import XCFKit`, so internal types and memberwise initializers (e.g. `Limits(maxLayers: 2)`) are usable. `testErrorEquatable`: `XCTAssertEqual(XCFError.truncated, .truncated)`; `XCTAssertNotEqual(XCFError.invalidOffset(1), .invalidOffset(2))`.
+- [x] **Step 4: Verify.** Run `swift test --package-path Packages/XCFKit`. Expected: PASS (1 test).
+- [x] **Step 5: Commit.** `git add -A && git commit -m "chore: scaffold repository, MIT license, XCFKit package"`. Verify first with `git status` that `Configs/Local.xcconfig` is NOT staged.
 
 ### Task 2: Spike — extensions that paint a solid color (GO/NO-GO GATE)
 
@@ -139,15 +139,15 @@ xcf-quicklook/
 
 **Does NOT cover:** notarized/quarantined install (Task 15); real XCF rendering.
 
-- [ ] **Step 1: Find GIMP's declared identifier.** Run `plutil -convert json -o - "/Applications/GIMP.app/Contents/Info.plist" | python3 -m json.tool | grep -n -i -B3 -A12 xcf`. Record the identifier in `docs/spike-results.md`, along with whether it is exported or imported and what it conforms to. If it is not `org.gimp.xcf`, use GIMP's identifier everywhere below.
-- [ ] **Step 2: Write `project.yml`.**
+- [x] **Step 1: Find GIMP's declared identifier.** Run `plutil -convert json -o - "/Applications/GIMP.app/Contents/Info.plist" | python3 -m json.tool | grep -n -i -B3 -A12 xcf`. Record the identifier in `docs/spike-results.md`, along with whether it is exported or imported and what it conforms to. If it is not `org.gimp.xcf`, use GIMP's identifier everywhere below.
+- [x] **Step 2: Write `project.yml`.**
   - Project `XCFQuickLook`; `configFiles` Debug/Release → `Configs/Base.xcconfig`.
   - Local package `XCFKit: {path: Packages/XCFKit}`.
   - Target `XCFQuickLook`: type `application`, platform macOS, `PRODUCT_NAME: "XCF Quick Look"`, `PRODUCT_BUNDLE_IDENTIFIER: nl.gupbeheer.xcfquicklook`, `MARKETING_VERSION: 0.1.0`, `CURRENT_PROJECT_VERSION: 1`, sources `App`, `info.path: App/Info.plist`, entitlements `App/App.entitlements`, dependencies: both extension targets (embed) and package `XCFKit`.
   - Target `XCFThumbnail`: type `app-extension`, bundle id `nl.gupbeheer.xcfquicklook.thumbnail`, sources `ThumbnailExtension`, dependency package `XCFKit`, SDK frameworks `QuickLookThumbnailing.framework`.
   - Target `XCFPreview`: type `app-extension`, bundle id `nl.gupbeheer.xcfquicklook.preview`, sources `PreviewExtension`, dependency `XCFKit`, frameworks `Quartz.framework`.
   - Scheme `XCFQuickLook` builds all three.
-- [ ] **Step 3: Write the plists and entitlements (content steps).**
+- [x] **Step 3: Write the plists and entitlements (content steps).**
   - `App/Info.plist`: standard app keys plus `UTImportedTypeDeclarations` = one dict:
     - `UTTypeIdentifier` `org.gimp.xcf`
     - `UTTypeDescription` `GIMP image`
@@ -156,11 +156,11 @@ xcf-quicklook/
   - `ThumbnailExtension/Info.plist`: `NSExtension` = `{NSExtensionPointIdentifier: com.apple.quicklook.thumbnail, NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ThumbnailProvider, NSExtensionAttributes: {QLSupportedContentTypes: [org.gimp.xcf], QLThumbnailMinimumDimension: 0}}`.
   - `PreviewExtension/Info.plist`: `NSExtension` = `{NSExtensionPointIdentifier: com.apple.quicklook.preview, NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).PreviewProvider, NSExtensionAttributes: {QLSupportedContentTypes: [org.gimp.xcf], QLSupportsSearchableItems: false, QLIsDataBasedPreview: true}}`.
   - All three `.entitlements`: `com.apple.security.app-sandbox = true`. Extensions add `com.apple.security.files.user-selected.read-only = true`.
-- [ ] **Step 4: Write the spike code.**
+- [x] **Step 4: Write the spike code.**
   - `ThumbnailProvider: QLThumbnailProvider`: override `provideThumbnail(for:_:)`. Reply with `QLThumbnailReply(contextSize: request.maximumSize, currentContextDrawing: { fill the bounds with systemOrange via NSColor; return true })`.
   - `PreviewProvider: QLPreviewProvider, QLPreviewingController`: implement `providePreview(for request: QLFilePreviewRequest) async throws -> QLPreviewReply`. Return `QLPreviewReply(dataOfContentType: .png, contentSize: CGSize(width: 512, height: 512)) { _ in <PNG of a 512×512 orange square> }`.
   - `App`: a window containing `Text("XCF Quick Look")`.
-- [ ] **Step 5: Build and install.** Run:
+- [x] **Step 5: Build and install.** Run:
   ```bash
   xcodegen generate
   xcodebuild -scheme XCFQuickLook -configuration Debug -derivedDataPath build build
@@ -169,15 +169,15 @@ xcf-quicklook/
   open "/Applications/XCF Quick Look.app"
   ```
   Expected: BUILD SUCCEEDED; the app window opens.
-- [ ] **Step 6: Verify registration.** Run `pluginkit -m -v -p com.apple.quicklook.thumbnail | grep xcfquicklook` and `pluginkit -m -v -p com.apple.quicklook.preview | grep xcfquicklook`. Expected: one line each. If missing, run `pluginkit -e use -i <bundle id>` and re-check.
-- [ ] **Step 7: Verify rendering.** Save any small image from GIMP as `/tmp/spike.xcf` (via `scripts/make-fixtures.sh` once Task 3 exists, or ask the user to save one). Then:
+- [x] **Step 6: Verify registration.** Run `pluginkit -m -v -p com.apple.quicklook.thumbnail | grep xcfquicklook` and `pluginkit -m -v -p com.apple.quicklook.preview | grep xcfquicklook`. Expected: one line each. If missing, run `pluginkit -e use -i <bundle id>` and re-check.
+- [x] **Step 7: Verify rendering.** Save any small image from GIMP as `/tmp/spike.xcf` (via `scripts/make-fixtures.sh` once Task 3 exists, or ask the user to save one). Then:
   - Run `mdls -name kMDItemContentType -name kMDItemContentTypeTree /tmp/spike.xcf`.
   - Run `qlmanage -r && qlmanage -r cache && qlmanage -t -s 256 -o /tmp /tmp/spike.xcf && qlmanage -p /tmp/spike.xcf`.
 
   Expected: `/tmp/spike.xcf.png` is solid orange; the preview window shows the orange square.
-- [ ] **Step 8: Verify Finder appearance (needs the user).** Ask the user to open `/tmp` in Finder in icon view and in gallery view. Record in `docs/spike-results.md` whether the thumbnail looks like a plain image or sits inside a document frame.
-- [ ] **Step 9: Repeat Steps 6–8 with GIMP uninstalled from /Applications.** Move GIMP to `~/Desktop` temporarily; run `lsregister -f "/Applications/XCF Quick Look.app"` (path: `/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister`); move GIMP back afterwards.
-- [ ] **Step 10: GATE.** Write `docs/spike-results.md` with GO or NO-GO per check:
+- [x] **Step 8: Verify Finder appearance (needs the user).** Ask the user to open `/tmp` in Finder in icon view and in gallery view. Record in `docs/spike-results.md` whether the thumbnail looks like a plain image or sits inside a document frame.
+- [x] **Step 9: Repeat Steps 6–8 with GIMP uninstalled from /Applications.** Move GIMP to `~/Desktop` temporarily; run `lsregister -f "/Applications/XCF Quick Look.app"` (path: `/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister`); move GIMP back afterwards.
+- [x] **Step 10: GATE.** Write `docs/spike-results.md` with GO or NO-GO per check:
   - registration
   - identifier match
   - thumbnail with and without GIMP installed
@@ -185,7 +185,7 @@ xcf-quicklook/
   - Finder framing
 
   On any NO-GO, STOP and report to the user before continuing.
-- [ ] **Step 11: Commit.** `git add -A && git commit -m "spike: host app with solid-color Quick Look extensions"`
+- [x] **Step 11: Commit.** `git add -A && git commit -m "spike: host app with solid-color Quick Look extensions"`
 
 ---
 
@@ -646,7 +646,7 @@ xcf-quicklook/
   - `testMutationFuzz`: seeded generator (`SplitMix64(seed: 0xC0FFEE)`), 2,000 iterations over the fixtures except `large`. Each iteration flips 1–8 random bytes, then parses + renders at 64 px inside `try?`. Must complete.
   - `testHugeDeclaredDimensions`: the builder sets a 200_000×200_000 canvas with one 1×1 layer → parse OK, render at 256 completes in < 1 s.
   - `testLargeFixturePerformance`: `large.xcf` at maxPixelSize 512 completes in < 3 s (Release: run with `-c release`). Use `measure(metrics: [XCTMemoryMetric(), XCTClockMetric()])` for reporting.
-- [ ] **Step 2: Run** `swift test --package-path Packages/XCFKit -c release --filter RobustnessTests`. Expected: PASS. Any crash (trap) is a bug: fix it in source with a throwing check. Add the failing input as a named regression test in `RobustnessTests` before fixing.
+- [ ] **Step 2: Run** `swift test --package-path Packages/XCFKit -c release -Xswiftc -enable-testing --filter RobustnessTests`. Expected: PASS. Any crash (trap) is a bug: fix it in source with a throwing check. Add the failing input as a named regression test in `RobustnessTests` before fixing.
 - [ ] **Step 3: Run the full suite.** `swift test --package-path Packages/XCFKit`. Expected: all PASS.
 - [ ] **Step 4: Commit.** `git add -A && git commit -m "test(XCFKit): truncation and mutation fuzzing, performance budget"`
 

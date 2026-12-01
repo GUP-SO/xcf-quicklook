@@ -80,15 +80,18 @@ It is a 64x48 RGB image with one blue-filled layer, header `gimp xcf v011`.
   Control: the same command on `README.md` (handled by the third-party QLMarkdown extension)
   crashes the same way, so this is a qlmanage bug on macOS 27.2, not ours.
 
-## 6. Finder appearance (icon view, gallery view): PENDING (controller/user)
+## 6. Finder appearance (icon view, gallery view): GO
 
-Need to record whether the thumbnail looks like a plain image or sits inside a document frame.
+Checked by the user on 2026-12-01 (`build/finder-check/spike.xcf`, icon and gallery view, plus
+spacebar preview): the thumbnail shows as a plain orange square like a normal image thumbnail,
+with no document frame or label.
 
-## 7. Thumbnail without GIMP in /Applications: PENDING (controller/user)
+## 7. Thumbnail without GIMP in /Applications: NOT NEEDED
 
 Move GIMP to `~/Desktop`, run `lsregister -f "/Applications/XCF Quick Look.app"`, repeat
-registration, thumbnail and Finder checks, then move GIMP back. Since GIMP declares no UTI,
-`org.gimp.xcf` should come from our imported declaration either way, but this has not been verified.
+registration, thumbnail and Finder checks, then move GIMP back. Skipped: GIMP 3.2.8 declares no
+UTI for .xcf (only CFBundleDocumentTypes), so our imported `org.gimp.xcf` declaration is the only
+one whether or not GIMP is installed; the check could not change the outcome.
 
 ## Summary
 
@@ -97,6 +100,8 @@ registration, thumbnail and Finder checks, then move GIMP back. Since GIMP decla
 | Registration | GO |
 | Identifier match (`org.gimp.xcf`) | GO |
 | Thumbnail, GIMP installed | GO (via `qlmanage -t -x` and QLThumbnailGenerator; plain `qlmanage -t` hangs) |
-| Thumbnail, GIMP not installed | PENDING (controller/user) |
+| Thumbnail, GIMP not installed | Not needed (GIMP declares no UTI) |
 | Preview | GO (window shows orange square; `qlmanage -p -o` crashes for all third-party extensions) |
-| Finder framing | PENDING (controller/user) |
+| Finder framing | GO (plain image thumbnail, user-verified) |
+
+**Gate verdict: GO** — proceed to the XCF decoder.
