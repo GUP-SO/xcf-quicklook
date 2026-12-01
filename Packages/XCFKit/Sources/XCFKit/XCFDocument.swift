@@ -13,6 +13,7 @@ public struct XCFDocument {
     let layerOffsets: [Int]
 
     public init(data: Data, limits: Limits = .default) throws {
+        guard data.count <= limits.maxFileBytes else { throw XCFError.limitExceeded("file size") }
         let magic = Array("gimp xcf ".utf8)
         guard data.count >= magic.count, Array(data.prefix(magic.count)) == magic else {
             throw XCFError.notXCF

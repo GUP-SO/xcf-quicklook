@@ -599,6 +599,36 @@ final class RendererTests: XCTestCase {
         XCTAssertEqual(Array(data.prefix(4)), [0x89, 0x50, 0x4E, 0x47])
     }
 
+    func testFileSizeLimit() throws {
+        XCTAssertEqual(Limits.default.maxFileBytes, 2 << 30)
+        XCTAssertEqual(Limits(maxFileBytes: 7).maxFileBytes, 7)
+        let url = try XCTUnwrap(Bundle.module.url(forResource: "rgb8-two-layers", withExtension: "xcf", subdirectory: "Fixtures"))
+        let size = try XCTUnwrap(try url.resourceValues(forKeys: [.fileSizeKey]).fileSize)
+        XCTAssertThrowsError(try XCFQuickLook.image(contentsOf: url, maxPixelSize: 64, limits: Limits(maxFileBytes: size - 1))) {
+            XCTAssertEqual($0 as? XCFError, .limitExceeded("file size"))
+        }
+        XCTAssertNoThrow(try XCFQuickLook.image(contentsOf: url, maxPixelSize: 64, limits: Limits(maxFileBytes: size)))
+        let data = try Data(contentsOf: url)
+        XCTAssertThrowsError(try XCFDocument(data: data, limits: Limits(maxFileBytes: size - 1))) {
+            XCTAssertEqual($0 as? XCFError, .limitExceeded("file size"))
+        }
+    }
+
+    func testFileSizePolicy() {
+        let limits = Limits(maxFileBytes: 1 << 30)
+        func check(_ size: Int, local: Bool?) -> XCFError? {
+            do { try XCFQuickLook.checkFileSize(size, isLocal: local, limits: limits); return nil } catch {
+                return error as? XCFError ?? .corrupt("\(error)")
+            }
+        }
+        XCTAssertNil(check(1 << 30, local: true))
+        XCTAssertEqual(check((1 << 30) + 1, local: true), .limitExceeded("file size"))
+        // Files on volumes that may not be memory-mapped are read into memory: at most 256 MiB.
+        XCTAssertNil(check(256 << 20, local: false))
+        XCTAssertEqual(check((256 << 20) + 1, local: false), .limitExceeded("file size"))
+        XCTAssertEqual(check((256 << 20) + 1, local: nil), .limitExceeded("file size"))
+    }
+
     func testMissingFileThrows() {
         let url = URL(fileURLWithPath: "/nonexistent/definitely-missing.xcf")
         XCTAssertThrowsError(try XCFQuickLook.image(contentsOf: url, maxPixelSize: 64))
