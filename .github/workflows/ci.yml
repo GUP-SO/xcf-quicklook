@@ -1,11 +1,18 @@
 name: CI
 
 on:
+  # Feature branches are tested through their pull request; only main is tested on push.
   push:
+    branches: [main]
   pull_request:
 
 permissions:
   contents: read
+
+# A newer commit on the same branch / pull request cancels older runs that are still queued or running.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-and-test:
