@@ -743,7 +743,7 @@ xcf-quicklook/
 
 **Security flag:** security (signing and notarization credentials)
 
-- [ ] **Step 1: Write `ci.yml`.**
+- [x] **Step 1: Write `ci.yml`.**
   - Triggers: push + pull_request.
   - Job on `macos-15`:
     1. checkout
@@ -751,8 +751,8 @@ xcf-quicklook/
     3. `brew install xcodegen`
     4. `xcodegen generate`
     5. `xcodebuild -scheme XCFQuickLook -configuration Release -derivedDataPath build CODE_SIGNING_ALLOWED=NO build`
-- [ ] **Step 2: Write `ExportOptions.plist`.** `method` = `developer-id`, `signingStyle` = `automatic`; omit `teamID` (it comes from `Local.xcconfig` via the archive).
-- [ ] **Step 3: Write `scripts/release.sh`** (`set -euo pipefail`). Steps:
+- [x] **Step 2: Write `ExportOptions.plist`.** `method` = `developer-id`, `signingStyle` = `automatic`; omit `teamID` (it comes from `Local.xcconfig` via the archive).
+- [x] **Step 3: Write `scripts/release.sh`** (`set -euo pipefail`). Steps:
   1. Require arg `VERSION` matching `^[0-9]+\.[0-9]+\.[0-9]+$` and equal to `MARKETING_VERSION` in `project.yml`.
   2. Require a clean git tree and the current branch `main`.
   3. Require the Developer ID identity: `security find-identity -v -p codesigning | grep -q "Developer ID Application"`. On failure, print instructions: Xcode → Settings → Accounts → Manage Certificates → + → Developer ID Application.
@@ -809,7 +809,7 @@ xcf-quicklook/
 
 **Security flag:** none
 
-- [ ] **Step 1: Write `README.md` (content step).** Sections in this order:
+- [x] **Step 1: Write `README.md` (content step).** Sections in this order:
   1. "XCF Quick Look", with the one-line pitch "Finder thumbnails and Quick Look previews for GIMP .xcf files on macOS 13+ (works on Sequoia and Tahoe, where old .qlgenerator plugins no longer load)."
   2. A screenshot: a Finder gallery view of the fixtures (no GIMP logo).
   3. Install: `brew install --cask gup-so/tap/xcf-quicklook`, or download the dmg from Releases; open the app once.
