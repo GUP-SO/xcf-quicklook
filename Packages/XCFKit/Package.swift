@@ -8,10 +8,11 @@ let package = Package(
         .library(name: "XCFKit", targets: ["XCFKit"]),
     ],
     targets: [
-        .target(name: "XCFKit", linkerSettings: [.linkedLibrary("z")]),
+        .systemLibrary(name: "CZlib"),
+        .target(name: "XCFKit", dependencies: ["CZlib"]),
         .testTarget(
             name: "XCFKitTests",
-            dependencies: ["XCFKit"],
+            dependencies: ["XCFKit", "CZlib"],
             resources: [.copy("Fixtures")]
         ),
     ]

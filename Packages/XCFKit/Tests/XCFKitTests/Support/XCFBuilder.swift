@@ -1,17 +1,16 @@
 import Foundation
+import CZlib
 @testable import XCFKit
-
-// libz is linked into XCFKit; declare compress2 directly since no module map is exposed.
-@_silgen_name("compress2")
-private func zlibCompress2(_ dest: UnsafeMutablePointer<UInt8>, _ destLen: UnsafeMutablePointer<UInt>,
-                           _ source: UnsafePointer<UInt8>, _ sourceLen: UInt, _ level: Int32) -> Int32
 
 private func zlibCompress(_ input: [UInt8]) -> [UInt8] {
     var capacity = UInt(input.count + input.count / 1000 + 64)
     var out = [UInt8](repeating: 0, count: Int(capacity))
     let status = input.withUnsafeBufferPointer { src in
         out.withUnsafeMutableBufferPointer { dst in
-            zlibCompress2(dst.baseAddress!, &capacity, src.baseAddress!, UInt(input.count), 6)
+            var len = uLongf(capacity)
+            let rc = compress2(dst.baseAddress!, &len, src.baseAddress!, uLong(input.count), 6)
+            capacity = UInt(len)
+            return rc
         }
     }
     precondition(status == 0, "zlib compress2 failed")
