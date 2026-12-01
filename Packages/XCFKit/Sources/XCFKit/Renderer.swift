@@ -79,7 +79,7 @@ public struct XCFRenderer {
                              targetWidth: tw, targetHeight: th),
             budget: TileBudget(maxTiles: limits.maxDecodedTiles, deadline: limits.deadline))
         let full = TargetRect(x: 0, y: 0, width: tw, height: th)
-        let canvas = try renderStack(document.layers, region: full, context: context)
+        let canvas = try renderStack(document.layers, region: full, isRoot: true, context: context)
         let pixels = canvas.map { p -> SIMD4<Float> in
             let a = clamp01(p.w)
             guard a > 0 else { return SIMD4(0, 0, 0, 0) }
@@ -112,23 +112,23 @@ public struct XCFRenderer {
     }
 
     /// Composites `layers` (top-to-bottom) onto a fresh transparent canvas covering `region`
-    /// (premultiplied, linear light).
-    private func renderStack(_ layers: [XCFLayer], region: TargetRect, context: RenderContext) throws
-        -> [SIMD4<Float>] {
+    /// (premultiplied, linear light). In the root stack, the lowest visible layer is drawn as Normal.
+    private func renderStack(_ layers: [XCFLayer], region: TargetRect, isRoot: Bool,
+                             context: RenderContext) throws -> [SIMD4<Float>] {
         var canvas = [SIMD4<Float>](repeating: .zero, count: region.width * region.height)
-        var bottommost = true
-        for layer in layers.reversed() {
+        // GIMP picks the bottommost *visible* layer even when it has no pixels on the canvas.
+        let bottommostIndex = isRoot ? layers.lastIndex { $0.visible && !$0.isFloatingSelection } : nil
+        for (index, layer) in layers.enumerated().reversed() {
             guard let rect = targetRect(of: layer, grid: context.grid) else { continue }
             let pixels: [SIMD4<Float>]
             if layer.isGroup {
-                // Group masks and modes are handled by later tasks; the group's own pixels are not used.
-                pixels = try renderStack(layer.children, region: rect, context: context)
+                // Group masks and pass-through are handled by later tasks; the group's own pixels are not used.
+                pixels = try renderStack(layer.children, region: rect, isRoot: false, context: context)
             } else {
                 pixels = try rasterize(layer, rect: rect, context: context)
             }
             let buffer = LayerBuffer(rect: rect, destination: region, pixels: pixels)
-            compositeLayer(buffer, onto: &canvas, layer: layer, isBottommost: bottommost)
-            bottommost = false
+            compositeLayer(buffer, onto: &canvas, layer: layer, isBottommost: index == bottommostIndex)
         }
         return canvas
     }
@@ -234,31 +234,80 @@ public struct XCFRenderer {
 
     // MARK: - Compositing
 
-    /// Composites one layer buffer onto `canvas` (both premultiplied, linear light). Task 10 replaces
-    /// the per-pixel call with blend-mode and composite-mode dispatch.
+    /// Composites one layer buffer onto `canvas` (both premultiplied, linear light) with the layer's
+    /// blend mode, composite mode and spaces.
     func compositeLayer(_ layerBuf: LayerBuffer, onto canvas: inout [SIMD4<Float>], layer: XCFLayer,
                         isBottommost: Bool) {
+        let mode = resolveMode(layer: layer, isBottommost: isBottommost)
         let opacity = clamp01(layer.opacity)
-        guard opacity > 0 else { return }
-        // GIMP stores "auto" as the negated resolved space; 1 is linear RGB. Compared without `abs`,
-        // which would trap on Int32.min.
-        let linear = layer.compositeSpace.map { $0 == 1 || $0 == -1 } ?? false
         let src = layerBuf.rect, dst = layerBuf.destination
+        guard canvas.count >= dst.width * dst.height, layerBuf.pixels.count >= src.width * src.height else { return }
+        // Union and clip-to-backdrop leave the backdrop untouched where the layer is transparent; clip to
+        // layer and intersection make it transparent there (result alpha is la or ia·la).
+        let transparentIsNoOp = mode.composite == .union || mode.composite == .clipToBackdrop
+        if transparentIsNoOp, opacity <= 0 { return }
         // Clip to the destination (children always lie inside their group's box; this is defensive).
         let x0 = max(src.x, dst.x), x1 = min(src.x + src.width, dst.x + dst.width)
         let y0 = max(src.y, dst.y), y1 = min(src.y + src.height, dst.y + dst.height)
-        guard x0 < x1, y0 < y1, canvas.count >= dst.width * dst.height,
-              layerBuf.pixels.count >= src.width * src.height else { return }
+        if !transparentIsNoOp {
+            // Outside the layer's extent the layer alpha is 0, so the result is transparent.
+            for y in 0..<dst.height {
+                let row = y * dst.width
+                let gy = y + dst.y
+                for x in 0..<dst.width where !(gy >= y0 && gy < y1 && x + dst.x >= x0 && x + dst.x < x1) {
+                    canvas[row + x] = .zero
+                }
+            }
+        }
+        guard x0 < x1, y0 < y1 else { return }
+        let normalUnion = mode.blend == .normal && mode.composite == .union
         for y in y0..<y1 {
             let canvasRow = (y - dst.y) * dst.width - dst.x
             let bufferRow = (y - src.y) * src.width - src.x
             for x in x0..<x1 {
                 let s = layerBuf.pixels[bufferRow + x]
-                guard s.w > 0 else { continue }  // union with a transparent layer pixel is a no-op
+                if transparentIsNoOp, s.w <= 0 { continue }
                 let i = canvasRow + x
-                canvas[i] = Self.compositeNormal(layer: s, backdrop: canvas[i], opacity: opacity, linear: linear)
+                if normalUnion {
+                    canvas[i] = Self.compositeNormal(layer: s, backdrop: canvas[i], opacity: opacity,
+                                                     linear: mode.compositeSpace == .linear)
+                } else {
+                    canvas[i] = Self.compositePixel(layer: s, backdrop: canvas[i], opacity: opacity, mode: mode)
+                }
             }
         }
+    }
+
+    /// General blend + composite of one pixel. Inputs and result are premultiplied linear light.
+    static func compositePixel(layer src: SIMD4<Float>, backdrop dst: SIMD4<Float>, opacity: Float,
+                               mode: ResolvedMode) -> SIMD4<Float> {
+        let la = min(max(src.w, 0), 1) * opacity
+        let ia = dst.w
+        let b = src.w > 0 ? SIMD3(src.x, src.y, src.z) / src.w : .zero
+        let a = ia > 0 ? SIMD3(dst.x, dst.y, dst.z) / ia : .zero
+
+        // 1. Blend in the blend space.
+        let perceptualBlend = mode.blendSpace == .perceptual
+        let ab = perceptualBlend ? toPerceptual(a) : a
+        let bb = perceptualBlend ? toPerceptual(b) : b
+        var c = blend(mode.blend, backdrop: ab, layer: bb)
+        if mode.isLegacy { c = c.clamped(lowerBound: .zero, upperBound: .one) }
+
+        // 2. Composite in the composite space; only convert what is not already there.
+        let perceptualComposite = mode.compositeSpace == .perceptual
+        let ac, bc, cc: SIMD3<Float>
+        switch (perceptualBlend, perceptualComposite) {
+        case (false, false), (true, true): (ac, bc, cc) = (ab, bb, c)
+        case (true, false): (ac, bc, cc) = (a, b, toLinear(c))
+        case (false, true): (ac, bc, cc) = (toPerceptual(a), toPerceptual(b), toPerceptual(c))
+        }
+        let r = composite(mode.composite, backdrop: SIMD4(ac, ia), layer: SIMD4(bc, la), blended: cc)
+
+        // 3. Back to linear light, premultiplied.
+        guard r.w > 0 else { return .zero }
+        var out = SIMD3(r.x, r.y, r.z)
+        if perceptualComposite { out = toLinear(out) }
+        return SIMD4(out * r.w, r.w)
     }
 
     /// Normal mode with union compositing. Inputs and result are premultiplied linear light; the
