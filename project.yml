@@ -55,7 +55,6 @@ targets:
         embed: true
       - target: XCFPreview
         embed: true
-      - package: XCFKit
   XCFThumbnail:
     type: app-extension
     platform: macOS

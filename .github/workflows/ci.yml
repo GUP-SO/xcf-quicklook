@@ -22,7 +22,7 @@ jobs:
 
       - name: Test XCFKit robustness and fixtures (release)
         # Large-fixture tests only run in release mode.
-        run: swift test --package-path Packages/XCFKit -c release -Xswiftc -enable-testing --filter "RobustnessTests|FixtureTests"
+        run: swift test --package-path Packages/XCFKit -c release -Xswiftc -enable-testing --filter "RobustnessTests|FixtureTests|ParseLimitsTests"
 
       - name: Install xcodegen
         run: brew install xcodegen
