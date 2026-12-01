@@ -118,4 +118,17 @@ final class ByteReaderTests: XCTestCase {
         XCTAssertEqual(l.maxGroupDepth, 64)
         XCTAssertEqual(l.maxWorkingBytes, 256 * 1024 * 1024)
     }
+
+    func testLimitsLabeledInit() {
+        let a = Limits(maxLayers: 2)
+        XCTAssertEqual(a.maxLayers, 2)
+        XCTAssertEqual(a.maxDimension, 262_144)
+        XCTAssertEqual(a.maxGroupDepth, 64)
+        XCTAssertEqual(a.maxWorkingBytes, 256 * 1024 * 1024)
+        let b = Limits(maxWorkingBytes: 1_000_000)
+        XCTAssertEqual(b.maxWorkingBytes, 1_000_000)
+        XCTAssertEqual(b.maxLayers, 10_000)
+        XCTAssertEqual(b.maxDimension, 262_144)
+        XCTAssertEqual(b.maxGroupDepth, 64)
+    }
 }
