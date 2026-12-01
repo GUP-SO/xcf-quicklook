@@ -9,6 +9,13 @@ struct ContentView: View {
         Bundle.main.bundlePath.hasPrefix("/Applications/")
     }
 
+    /// Where Quick Look extensions are switched on; System Settings moved them in macOS 15.
+    private static var quickLookSettingsPath: String {
+        ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 15
+            ? "System Settings → General → Login Items & Extensions → Quick Look"
+            : "System Settings → Privacy & Security → Extensions → Quick Look"
+    }
+
     private var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
     }
@@ -39,7 +46,7 @@ struct ContentView: View {
                 Text("Previews not showing?")
                     .font(.headline)
                     .accessibilityAddTraits(.isHeader)
-                Text("Open System Settings → General → Login Items & Extensions → Quick Look and enable XCF Quick Look.")
+                Text("Open \(Self.quickLookSettingsPath) and enable XCF Quick Look.")
                     .font(.body)
                     .fixedSize(horizontal: false, vertical: true)
                 Button("Open Extensions Settings") {
