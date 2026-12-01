@@ -4,3 +4,9 @@ project-map.md
 session-log.md
 state.md
 known-issues.md
+build/
+.build/
+*.xcodeproj/
+xcuserdata/
+Configs/Local.xcconfig
+DerivedData/
