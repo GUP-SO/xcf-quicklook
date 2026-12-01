@@ -9,7 +9,10 @@ final class FixtureTests: XCTestCase {
 
     private func check(_ name: String, file: StaticString = #filePath, line: UInt = #line) throws {
         guard let xcf = url(name, "xcf"), let png = url(name, "png") else {
-            throw XCTSkip("fixture \(name) missing")
+            // GIMP 3.2 cannot write zlib-compressed XCF, so that fixture may legitimately be absent.
+            if name == "zlib" { throw XCTSkip("fixture zlib missing") }
+            XCTFail("fixture \(name) missing", file: file, line: line)
+            return
         }
         let doc = try XCFDocument(data: Data(contentsOf: xcf))
         let renderer = XCFRenderer(document: doc)
@@ -44,4 +47,20 @@ final class FixtureTests: XCTestCase {
     func testDoubleLinear() throws { try check("double-linear") }
     func testModeNormal() throws { try check("mode-normal") }
     func testModeNormalLegacy() throws { try check("mode-normal-legacy") }
+
+    func testLargeRendersAtPreviewCap() throws {
+        #if DEBUG
+        // Unoptimized builds take ~40 s here (mostly tile decoding and pixel conversion); release takes
+        // well under a second. Run with: swift test -c release -Xswiftc -enable-testing --filter testLarge
+        throw XCTSkip("large.xcf render runs only in optimized builds")
+        #else
+        let xcf = try XCTUnwrap(url("large", "xcf"), "fixture large missing")
+        let doc = try XCFDocument(data: Data(contentsOf: xcf))
+        let start = Date()
+        let image = try XCFRenderer(document: doc).render(maxPixelSize: 2048)
+        print("LARGE render(maxPixelSize: 2048) took \(String(format: "%.3f", Date().timeIntervalSince(start))) s")
+        XCTAssertEqual(image.width, 2048)
+        XCTAssertEqual(image.height, 1638)
+        #endif
+    }
 }

@@ -219,6 +219,140 @@ final class RendererTests: XCTestCase {
         XCTAssertThrowsError(try XCFRenderer(document: doc).renderPixels(maxPixelSize: 16))
     }
 
+    func testGroupBufferPlacedAtChildBounds() throws {
+        // Nested groups whose children cover only part of the canvas must land at the right place.
+        var outer = solid("outer", w: 1, h: 1, [0, 0, 0, 0])
+        outer.extraProperties.append((29, []))
+        var inner = solid("inner", w: 1, h: 1, [0, 0, 0, 0])
+        inner.extraProperties.append((29, []))
+        inner.extraProperties.append((30, be32(0) + be32(0)))
+        var green = solid("green", w: 1, h: 1, [0, 255, 0, 255])
+        green.offset = (2, 1)
+        green.extraProperties.append((30, be32(0) + be32(0) + be32(0)))
+        var blue = solid("blue", w: 2, h: 1, [0, 0, 255, 255])
+        blue.offset = (3, 2)
+        blue.extraProperties.append((30, be32(0) + be32(1)))
+        let doc = try document(5, 3, [outer, inner, green, blue, solid("bg", w: 5, h: 3, [255, 0, 0, 255])])
+        XCTAssertEqual(doc.layers[0].children.count, 2)
+        let img = try XCFRenderer(document: doc).renderPixels(maxPixelSize: 64)
+        for y in 0..<3 {
+            for x in 0..<5 {
+                let expected: SIMD4<Float>
+                if (x, y) == (2, 1) { expected = SIMD4(0, 1, 0, 1) }
+                else if y == 2, x >= 3 { expected = SIMD4(0, 0, 1, 1) }
+                else { expected = red }
+                assertPixel(img.pixels[y * 5 + x], expected)
+            }
+        }
+    }
+
+    /// Multi-tile masked layer at an offset, compared with a naive full-resolution reference that is
+    /// box-averaged in premultiplied linear light with the same column/row mapping.
+    func testDownsampleMultiTileMatchesNaiveReference() throws {
+        let cw = 141, ch = 97, lw = 150, lh = 100, ox = -7, oy = 13
+        var seed: UInt32 = 12345
+        func next() -> UInt8 {
+            seed = seed &* 1_103_515_245 &+ 12345
+            return UInt8(truncatingIfNeeded: seed >> 16)
+        }
+        var px = [UInt8](repeating: 0, count: lw * lh * 4)
+        for i in 0..<(lw * lh) {
+            px[i * 4] = next(); px[i * 4 + 1] = next(); px[i * 4 + 2] = next()
+            px[i * 4 + 3] = i % 7 == 0 ? 0 : next()
+        }
+        let mask = (0..<(lw * lh)).map { _ in next() }
+        var spec = LayerSpec(name: "l", width: lw, height: lh, type: 1, pixels: px)
+        spec.offset = (ox, oy)
+        spec.mask = mask
+        let renderer = XCFRenderer(document: try document(cw, ch, [spec]))
+        XCTAssertEqual(renderer.document.layers[0].hierarchy?.tileOffsets.count, 6)
+
+        for maxSize in [141, 97, 64, 33, 1] {
+            let img = try renderer.renderPixels(maxPixelSize: maxSize)
+            let tw = img.width, th = img.height
+            let sx = Double(tw) / Double(cw), sy = Double(th) / Double(ch)
+            var acc = [SIMD4<Double>](repeating: .zero, count: tw * th)
+            var colCount = [Int](repeating: 0, count: tw), rowCount = [Int](repeating: 0, count: th)
+            for cx in 0..<cw { colCount[Int(Double(cx) * sx)] += 1 }
+            for cy in 0..<ch { rowCount[Int(Double(cy) * sy)] += 1 }
+            for cy in 0..<ch {
+                for cx in 0..<cw {
+                    let lx = cx - ox, ly = cy - oy
+                    guard lx >= 0, lx < lw, ly >= 0, ly < lh else { continue }
+                    let i = ly * lw + lx
+                    let a = Double(px[i * 4 + 3]) / 255 * Double(mask[i]) / 255
+                    let rgb = (0..<3).map { Double(srgbToLinear(Float(px[i * 4 + $0]) / 255)) * a }
+                    acc[Int(Double(cy) * sy) * tw + Int(Double(cx) * sx)] += SIMD4(rgb[0], rgb[1], rgb[2], a)
+                }
+            }
+            for ty in 0..<th {
+                for tx in 0..<tw {
+                    let p = acc[ty * tw + tx] / Double(colCount[tx] * rowCount[ty])
+                    let expected: SIMD4<Float> = p.w > 0
+                        ? SIMD4(linearToSrgb(Float(min(1, p.x / p.w))), linearToSrgb(Float(min(1, p.y / p.w))),
+                                linearToSrgb(Float(min(1, p.z / p.w))), Float(p.w))
+                        : .zero
+                    let got = img.pixels[ty * tw + tx]
+                    // Colour is meaningless where alpha is (almost) zero.
+                    let tol: Float = p.w > 0.01 ? 0.001 : 0.05
+                    for c in 0..<3 where p.w > 0.001 {
+                        XCTAssertEqual(got[c], expected[c], accuracy: tol, "max \(maxSize) (\(tx),\(ty)) c\(c)")
+                    }
+                    XCTAssertEqual(got.w, expected.w, accuracy: 0.0005, "max \(maxSize) (\(tx),\(ty)) alpha")
+                }
+            }
+        }
+    }
+
+    // MARK: - Limits
+
+    func testLimitsDefaults() {
+        XCTAssertEqual(Limits.default.maxDecodedTiles, 1_000_000)
+        XCTAssertNil(Limits.default.deadline)
+        let l = Limits(maxDecodedTiles: 5, deadline: .distantFuture)
+        XCTAssertEqual(l.maxDecodedTiles, 5)
+        XCTAssertEqual(l.deadline, .distantFuture)
+        XCTAssertEqual(l.maxWorkingBytes, 256 * 1024 * 1024)
+    }
+
+    func testMaxDecodedTiles() throws {
+        let doc = try document(2, 1, [solid("a", w: 2, h: 1, [0, 255, 0, 255]), solid("b", w: 2, h: 1, [255, 0, 0, 255])])
+        XCTAssertNoThrow(try XCFRenderer(document: doc, limits: Limits(maxDecodedTiles: 2)).renderPixels(maxPixelSize: 8))
+        XCTAssertThrowsError(try XCFRenderer(document: doc, limits: Limits(maxDecodedTiles: 1)).renderPixels(maxPixelSize: 8)) {
+            XCTAssertEqual($0 as? XCFError, .limitExceeded("decoded tiles"))
+        }
+    }
+
+    func testMaskTilesCountTowardsDecodedTiles() throws {
+        var top = solid("top", w: 2, h: 1, [0, 0, 0, 255])
+        top.mask = [0, 255]
+        let doc = try document(2, 1, [top])
+        XCTAssertNoThrow(try XCFRenderer(document: doc, limits: Limits(maxDecodedTiles: 2)).renderPixels(maxPixelSize: 8))
+        XCTAssertThrowsError(try XCFRenderer(document: doc, limits: Limits(maxDecodedTiles: 1)).renderPixels(maxPixelSize: 8)) {
+            XCTAssertEqual($0 as? XCFError, .limitExceeded("decoded tiles"))
+        }
+    }
+
+    func testOnlyTilesOverlappingCanvasDecoded() throws {
+        // 300x130 layer = 5x3 tiles at (-250, -100): the 10x10 canvas shows layer x 250..<260
+        // (tile columns 3 and 4) and y 100..<110 (tile row 1), so only 2 of 15 tiles are needed.
+        var big = solid("big", w: 300, h: 130, [0, 0, 255, 255])
+        big.offset = (-250, -100)
+        let doc = try document(10, 10, [big])
+        XCTAssertEqual(doc.layers[0].hierarchy?.tileOffsets.count, 15)
+        let img = try XCFRenderer(document: doc, limits: Limits(maxDecodedTiles: 2)).renderPixels(maxPixelSize: 10)
+        for p in img.pixels { assertPixel(p, SIMD4(0, 0, 1, 1)) }
+        XCTAssertThrowsError(try XCFRenderer(document: doc, limits: Limits(maxDecodedTiles: 1)).renderPixels(maxPixelSize: 10))
+    }
+
+    func testDeadline() throws {
+        let doc = try document(2, 1, [solid("a", w: 2, h: 1, [0, 255, 0, 255])])
+        XCTAssertThrowsError(try XCFRenderer(document: doc, limits: Limits(deadline: .distantPast)).renderPixels(maxPixelSize: 8)) {
+            XCTAssertEqual($0 as? XCFError, .limitExceeded("time"))
+        }
+        XCTAssertNoThrow(try XCFRenderer(document: doc, limits: Limits(deadline: .distantFuture)).renderPixels(maxPixelSize: 8))
+    }
+
     // MARK: - CGImage
 
     func testRenderCGImageFormat() throws {
