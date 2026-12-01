@@ -550,6 +550,22 @@ final class RendererTests: XCTestCase {
         XCTAssertNoThrow(try XCFRenderer(document: doc, limits: Limits(deadline: .distantFuture)).renderPixels(maxPixelSize: 8))
     }
 
+    func testDeadlineCheckedForLayersWithoutPixels() throws {
+        // 10,000 off-canvas clip-to-layer layers decode no tiles but each clears the canvas.
+        var b = XCFBuilder(version: 3, width: 4096, height: 4096)
+        var spec = solid("clip", w: 1, h: 1, [255, 0, 0, 255])
+        spec.offset = (-100, -100)
+        spec.extraProperties.append((35, be32(3)))
+        for _ in 0..<10_000 { b.addLayer(spec) }
+        let doc = try XCFDocument(data: b.build())
+        let start = Date()
+        XCTAssertThrowsError(try XCFRenderer(document: doc, limits: Limits(deadline: Date().addingTimeInterval(0.5)))
+            .renderPixels(maxPixelSize: 512)) {
+            XCTAssertEqual($0 as? XCFError, .limitExceeded("time"))
+        }
+        XCTAssertLessThan(Date().timeIntervalSince(start), 1.5)
+    }
+
     // MARK: - CGImage
 
     func testRenderCGImageFormat() throws {

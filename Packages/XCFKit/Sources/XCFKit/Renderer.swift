@@ -77,7 +77,7 @@ public struct XCFRenderer {
         let context = RenderContext(
             grid: SampleGrid(canvasWidth: document.width, canvasHeight: document.height,
                              targetWidth: tw, targetHeight: th),
-            budget: TileBudget(maxTiles: limits.maxDecodedTiles, deadline: limits.deadline))
+            budget: DecodeBudget(maxTiles: limits.maxDecodedTiles, deadline: limits.deadline))
         let full = TargetRect(x: 0, y: 0, width: tw, height: th)
         let canvas = try renderStack(document.layers, region: full, context: context)
         let pixels = canvas.map { p -> SIMD4<Float> in
@@ -121,6 +121,8 @@ public struct XCFRenderer {
         // GIMP picks the bottommost *visible* layer even when it has no pixels on the canvas.
         let bottommostIndex = layers.lastIndex { $0.visible && !$0.isFloatingSelection }
         for (index, layer) in layers.enumerated().reversed() {
+            // Every layer costs work (at least a canvas-sized pass when it clears), even one without tiles.
+            try context.budget.step()
             let isBottommost = index == bottommostIndex
             guard let rect = targetRect(of: layer, grid: context.grid) else {
                 // A visible layer without pixels on the canvas is fully transparent; with clip to layer
@@ -128,7 +130,7 @@ public struct XCFRenderer {
                 if layer.visible, !layer.isFloatingSelection {
                     let composite = resolveMode(layer: layer, isBottommost: isBottommost).composite
                     if composite == .clipToLayer || composite == .intersection {
-                        canvas = [SIMD4<Float>](repeating: .zero, count: canvas.count)
+                        canvas.withUnsafeMutableBufferPointer { $0.update(repeating: .zero) }
                     }
                 }
                 continue
@@ -418,12 +420,14 @@ public struct XCFRenderer {
 
 private struct RenderContext {
     let grid: SampleGrid
-    let budget: TileBudget
+    let budget: DecodeBudget
 }
 
-/// Counts decoded tiles (layers and masks) against `Limits.maxDecodedTiles` and checks the deadline.
-private final class TileBudget {
+/// Counts decoded tiles (layers and masks) against `Limits.maxDecodedTiles` and rendered layers,
+/// and checks the deadline for each.
+private final class DecodeBudget {
     private var decoded = 0
+    private(set) var layerSteps = 0
     private let maxTiles: Int
     private let deadline: Date?
 
@@ -435,6 +439,16 @@ private final class TileBudget {
     func charge() throws {
         guard decoded < maxTiles else { throw XCFError.limitExceeded("decoded tiles") }
         decoded += 1
+        try checkDeadline()
+    }
+
+    /// Counts one layer of a stack and checks the deadline.
+    func step() throws {
+        layerSteps += 1
+        try checkDeadline()
+    }
+
+    private func checkDeadline() throws {
         if let deadline, Date() >= deadline { throw XCFError.limitExceeded("time") }
     }
 }
