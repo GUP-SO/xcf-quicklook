@@ -551,7 +551,8 @@ final class RendererTests: XCTestCase {
     }
 
     func testDeadlineCheckedForLayersWithoutPixels() throws {
-        // 10,000 off-canvas clip-to-layer layers decode no tiles but each clears the canvas.
+        // 10,000 off-canvas clip-to-layer layers decode no tiles but each clears the canvas (a full
+        // render takes several seconds even in optimized builds, so the deadline always trips).
         var b = XCFBuilder(version: 3, width: 4096, height: 4096)
         var spec = solid("clip", w: 1, h: 1, [255, 0, 0, 255])
         spec.offset = (-100, -100)
@@ -560,7 +561,7 @@ final class RendererTests: XCTestCase {
         let doc = try XCFDocument(data: b.build())
         let start = Date()
         XCTAssertThrowsError(try XCFRenderer(document: doc, limits: Limits(deadline: Date().addingTimeInterval(0.5)))
-            .renderPixels(maxPixelSize: 512)) {
+            .renderPixels(maxPixelSize: 2048)) {
             XCTAssertEqual($0 as? XCFError, .limitExceeded("time"))
         }
         XCTAssertLessThan(Date().timeIntervalSince(start), 1.5)
