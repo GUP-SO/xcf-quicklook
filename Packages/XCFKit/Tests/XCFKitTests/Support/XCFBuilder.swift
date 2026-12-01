@@ -80,12 +80,14 @@ struct XCFBuilder {
     }
 
     private static func property(_ type: UInt32, _ payload: [UInt8], declared: UInt32? = nil) -> [UInt8] {
-        be32(type) + be32(declared ?? UInt32(payload.count)) + payload
+        let length: UInt32 = declared ?? UInt32(payload.count)
+        return concat(be32(type), be32(length), payload)
     }
 
     private static func string(_ s: String) -> [UInt8] {
         let b = Array(s.utf8)
-        return be32(UInt32(b.count + 1)) + b + [0]
+        let count: UInt32 = UInt32(b.count + 1)
+        return concat(be32(count), b, [0])
     }
 
     private func ptr(_ v: Int) -> [UInt8] {
@@ -189,4 +191,11 @@ struct XCFBuilder {
         }
         return Data(buf)
     }
+}
+
+/// Concatenates byte arrays without a long `+` chain (which old compilers fail to type-check in time).
+func concat(_ parts: [UInt8]...) -> [UInt8] {
+    var out: [UInt8] = []
+    for part in parts { out.append(contentsOf: part) }
+    return out
 }

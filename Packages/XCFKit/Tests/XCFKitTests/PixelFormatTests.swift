@@ -51,8 +51,8 @@ final class PixelFormatTests: XCTestCase {
 
     func testFloatLinear() {
         let l = PixelLayout(baseType: .rgb, precision: prec(4, float: true, linear: true), hasAlpha: false)
-        let b = Array(Float(0.25).bitPattern.bigEndianBytes) + Array(Float(0.25).bitPattern.bigEndianBytes)
-            + Array(Float(0.25).bitPattern.bigEndianBytes)
+        let quarter: [UInt8] = Array(Float(0.25).bitPattern.bigEndianBytes)
+        let b: [UInt8] = concat(quarter, quarter, quarter)
         let out = convertToLinearRGBA(b, pixelCount: 1, layout: l, colormap: [])
         close(out[0], SIMD4(0.25, 0.25, 0.25, 1))
     }

@@ -18,13 +18,14 @@ final class ParseLimitsTests: XCTestCase {
     }
 
     private func string(_ bytes: [UInt8]) -> [UInt8] {
-        be32(UInt32(bytes.count + 1)) + bytes + [0]
+        let count: UInt32 = UInt32(bytes.count + 1)
+        return concat(be32(count), bytes, [0])
     }
 
     /// RGB image header with RLE compression, ending after the image property list.
     private func header(version: Int, width: Int = 64, height: Int = 64) -> [UInt8] {
-        var b = Array("gimp xcf ".utf8) + Array(String(format: "v%03d", version).utf8) + [0]
-        b += be32(UInt32(width)) + be32(UInt32(height)) + be32(0)
+        var b: [UInt8] = concat(Array("gimp xcf ".utf8), Array(String(format: "v%03d", version).utf8), [0])
+        b += concat(be32(UInt32(width)), be32(UInt32(height)), be32(0))
         if version >= 4 { b += be32(150) }
         return b + prop(17, [1]) + prop(0)
     }
@@ -34,7 +35,8 @@ final class ParseLimitsTests: XCTestCase {
         let ps = version >= 11 ? 8 : 4
         let hdr = header(version: version)
         let at = hdr.count + (count + 2) * ps  // layer pointers, layer terminator, channel terminator
-        return Data(hdr + (0..<count).flatMap { _ in ptr(at, ps) } + ptr(0, ps) + ptr(0, ps) + record(ps))
+        let ptrs: [UInt8] = (0..<count).flatMap { _ in ptr(at, ps) }
+        return Data(concat(hdr, ptrs, ptr(0, ps), ptr(0, ps), record(ps)))
     }
 
     /// Lifetime peak resident size of this process.
@@ -68,24 +70,27 @@ final class ParseLimitsTests: XCTestCase {
 
     func testSharedLayerOffsetsWithLongInvalidNameFailFast() {
         let data = sharedLayers(version: 3, count: 200) { ps in
-            be32(1) + be32(1) + be32(1) + string([UInt8](repeating: 0xFF, count: 1_024))
-                + prop(8, be32(1)) + prop(0) + ptr(0, ps) + ptr(0, ps)
+            let name: [UInt8] = self.string([UInt8](repeating: 0xFF, count: 1_024))
+            return concat(self.be32(1), self.be32(1), self.be32(1), name,
+                          self.prop(8, self.be32(1)), self.prop(0), self.ptr(0, ps), self.ptr(0, ps))
         }
         assertFailsFast(data, .corrupt("shared structure"))
     }
 
     func testSharedLayerOffsetsWithManyUnknownPropertiesFailFast() {
         let data = sharedLayers(version: 3, count: 2_000) { ps in
-            be32(1) + be32(1) + be32(1) + string([])
-                + (0..<10_000).flatMap { _ in self.prop(99) } + prop(0) + ptr(0, ps) + ptr(0, ps)
+            let unknown: [UInt8] = (0..<10_000).flatMap { _ in self.prop(99) }
+            return concat(self.be32(1), self.be32(1), self.be32(1), self.string([]),
+                          unknown, self.prop(0), self.ptr(0, ps), self.ptr(0, ps))
         }
         assertFailsFast(data, .corrupt("shared structure"))
     }
 
     func testSharedLayerOffsetsWithEffectPointerStormFailFast() {
         let data = sharedLayers(version: 22, count: 2_000) { ps in
-            be32(1) + be32(1) + be32(1) + string([]) + prop(0) + ptr(0, ps) + ptr(0, ps)
-                + (0..<10_000).flatMap { _ in self.ptr(64, ps) } + ptr(0, ps)
+            let storm: [UInt8] = (0..<10_000).flatMap { _ in self.ptr(64, ps) }
+            return concat(self.be32(1), self.be32(1), self.be32(1), self.string([]), self.prop(0),
+                          self.ptr(0, ps), self.ptr(0, ps), storm, self.ptr(0, ps))
         }
         assertFailsFast(data, .corrupt("shared structure"))
     }
@@ -142,8 +147,10 @@ final class ParseLimitsTests: XCTestCase {
         let layerCount = 2_000, runLength = 10_000
         let hdr = header(version: 3)
         let start = hdr.count + (layerCount + 2) * 4
-        let run = (0..<runLength).flatMap { _ in self.prop(1) } + prop(0) + ptr(0, 4) + ptr(0, 4)
-        let data = Data(hdr + (0..<layerCount).flatMap { ptr(start + 8 * $0, 4) } + ptr(0, 4) + ptr(0, 4) + run)
+        let props: [UInt8] = (0..<runLength).flatMap { _ in self.prop(1) }
+        let run: [UInt8] = concat(props, prop(0), ptr(0, 4), ptr(0, 4))
+        let layerPtrs: [UInt8] = (0..<layerCount).flatMap { ptr(start + 8 * $0, 4) }
+        let data = Data(concat(hdr, layerPtrs, ptr(0, 4), ptr(0, 4), run))
         assertFailsFast(data, .limitExceeded("parse work"))
     }
 

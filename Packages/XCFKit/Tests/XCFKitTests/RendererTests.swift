@@ -396,11 +396,12 @@ final class RendererTests: XCTestCase {
 
     func testNonFiniteValuesSanitized() throws {
         func f(_ v: Float) -> [UInt8] { be32(v.bitPattern) }
+        let values: [Float] = [.infinity, 0.5, -.infinity, 1, .nan, 2, -1, .infinity, 1, 1, 1, .nan]
+        var pixels: [UInt8] = []
+        for v in values { pixels.append(contentsOf: f(v)) }
         var b = XCFBuilder(version: 12, width: 3, height: 1, precisionCode: 600)  // float linear
         b.addLayer(LayerSpec(name: "l", width: 3, height: 1, type: 1,
-                             pixels: f(.infinity) + f(0.5) + f(-.infinity) + f(1)
-                                 + f(.nan) + f(2) + f(-1) + f(.infinity)
-                                 + f(1) + f(1) + f(1) + f(.nan)))
+                             pixels: pixels))
         let img = try XCFRenderer(document: XCFDocument(data: b.build())).renderPixels(maxPixelSize: 16)
         assertPixel(img.pixels[0], SIMD4(0, linearToSrgb(0.5), 0, 1))
         assertPixel(img.pixels[1], SIMD4(0, 1, 0, 1))

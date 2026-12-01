@@ -154,12 +154,14 @@ final class DocumentTests: XCTestCase {
     }
 
     private func str(_ s: String) -> [UInt8] {
-        u32(UInt32(s.utf8.count + 1)) + Array(s.utf8) + [0]
+        let count: UInt32 = UInt32(s.utf8.count + 1)
+        let chars: [UInt8] = Array(s.utf8)
+        return concat(u32(count), chars, [0])
     }
 
     func testUserUnitWrongLengthPre21() throws {
         var b = XCFBuilder(version: 20, width: 4, height: 4)
-        let payload = u32(0x3F80_0000) + u32(2) + str("id") + str("sym") + str("abb") + str("single") + str("plural")
+        let payload: [UInt8] = concat(u32(0x3F80_0000), u32(2), str("id"), str("sym"), str("abb"), str("single"), str("plural"))
         b.addImageProperty(type: 24, payload: payload, declaredLength: 3)
         b.addImageProperty(type: 17, payload: [2])
         XCTAssertEqual(try XCFDocument(data: b.build()).compression, .zlib)
@@ -167,7 +169,7 @@ final class DocumentTests: XCTestCase {
 
     func testUserUnitV21() throws {
         var b = XCFBuilder(version: 21, width: 4, height: 4)
-        let payload = u32(0x3F80_0000) + u32(2) + str("name") + str("sym") + str("abb")
+        let payload: [UInt8] = concat(u32(0x3F80_0000), u32(2), str("name"), str("sym"), str("abb"))
         b.addImageProperty(type: 24, payload: payload, declaredLength: 100)
         b.addImageProperty(type: 17, payload: [2])
         XCTAssertEqual(try XCFDocument(data: b.build()).compression, .zlib)
@@ -175,9 +177,10 @@ final class DocumentTests: XCTestCase {
 
     func testPathsWrongLength() throws {
         var b = XCFBuilder(version: 12, width: 4, height: 4)
-        let point = u32(0) + u32(0x3F80_0000) + u32(0x4000_0000)
-        let path = str("p") + u32(0) + [4] + u32(1) + u32(2) + u32(3) + u32(1) + u32(0) + point + point
-        b.addImageProperty(type: 23, payload: u32(0) + u32(1) + path, declaredLength: 5)
+        let point: [UInt8] = concat(u32(0), u32(0x3F80_0000), u32(0x4000_0000))
+        let path: [UInt8] = concat(str("p"), u32(0), [4], u32(1), u32(2), u32(3), u32(1), u32(0), point, point)
+        let payload: [UInt8] = concat(u32(0), u32(1), path)
+        b.addImageProperty(type: 23, payload: payload, declaredLength: 5)
         b.addImageProperty(type: 17, payload: [2])
         XCTAssertEqual(try XCFDocument(data: b.build()).compression, .zlib)
     }
@@ -190,8 +193,9 @@ final class DocumentTests: XCTestCase {
 
     func testPathsBadVersionCorrupt() {
         var b = XCFBuilder(version: 12, width: 4, height: 4)
-        let path = str("p") + u32(0) + [4] + u32(1) + u32(0) + u32(9)
-        b.addImageProperty(type: 23, payload: u32(0) + u32(1) + path)
+        let path: [UInt8] = concat(str("p"), u32(0), [4], u32(1), u32(0), u32(9))
+        let payload: [UInt8] = concat(u32(0), u32(1), path)
+        b.addImageProperty(type: 23, payload: payload)
         XCTAssertThrowsError(try XCFDocument(data: b.build())) {
             guard case XCFError.corrupt = $0 else { return XCTFail("\($0)") }
         }
@@ -211,9 +215,11 @@ final class DocumentTests: XCTestCase {
     }
 
     func testItemPathAndOffsets() throws {
-        let item = u32(30) + u32(8) + u32(1) + u32(2)
-        let off = u32(15) + u32(8) + u32(UInt32(bitPattern: -5)) + u32(9)
-        let props = try parse(item + off + u32(29) + u32(0) + u32(0) + u32(0), .layer)
+        let item: [UInt8] = concat(u32(30), u32(8), u32(1), u32(2))
+        let negFive: UInt32 = UInt32(bitPattern: -5)
+        let off: [UInt8] = concat(u32(15), u32(8), u32(negFive), u32(9))
+        let input: [UInt8] = concat(item, off, u32(29), u32(0), u32(0), u32(0))
+        let props = try parse(input, .layer)
         guard case .itemPath(let p) = props[0], case .offsets(let x, let y) = props[1], case .groupItem = props[2] else {
             return XCTFail("\(props)")
         }
@@ -223,7 +229,8 @@ final class DocumentTests: XCTestCase {
     }
 
     func testItemPathBadLength() {
-        XCTAssertThrowsError(try parse(u32(30) + u32(6) + [0, 0, 0, 1, 0, 0] + u32(0) + u32(0), .layer)) {
+        let badItem: [UInt8] = concat(u32(30), u32(6), [0, 0, 0, 1, 0, 0], u32(0), u32(0))
+        XCTAssertThrowsError(try parse(badItem, .layer)) {
             guard case XCFError.corrupt = $0 else { return XCTFail("\($0)") }
         }
         XCTAssertThrowsError(try parse(u32(30) + u32(0x4000_0000), .layer)) {
