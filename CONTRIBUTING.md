@@ -26,14 +26,14 @@ swift test --package-path Packages/XCFKit
 Release-mode robustness and fixture tests (the large-canvas tests only run in release mode; this is what CI runs):
 
 ```sh
-swift test --package-path Packages/XCFKit -c release -Xswiftc -enable-testing --filter "RobustnessTests|FixtureTests"
+swift test --package-path Packages/XCFKit -c release -Xswiftc -enable-testing --filter "RobustnessTests|FixtureTests|ParseLimitsTests"
 ```
 
 To try the extensions end to end, build and run the app once, then:
 
 ```sh
 qlmanage -r && qlmanage -r cache
-qlmanage -t -x path/to/file.xcf
+qlmanage -t -x -o /tmp path/to/file.xcf
 ```
 
 ## Adding or regenerating fixtures
