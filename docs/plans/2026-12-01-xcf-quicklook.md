@@ -551,7 +551,7 @@ xcf-quicklook/
 
 **Does NOT cover:** modes outside the common set (fall back to Normal); LAB space (treated as perceptual); "from color profile" space (treated as perceptual, sRGB assumed); Dissolve (rendered as Normal).
 
-- [ ] **Step 1: Write failing tests.**
+- [x] **Step 1: Write failing tests.**
   - `testModeMapping`:
     - normal: 0, 28; 1 → normal (dissolve fallback); 2, 29 (behind) → normal
     - multiply: 3, 30; screen: 4, 31
@@ -579,8 +579,8 @@ xcf-quicklook/
     - every `mode-*` fixture except `mode-unsupported`
     - `mode-multiply-60`
     - `mode-unsupported` is only checked to render without throwing
-- [ ] **Step 2: Run** `swift test --package-path Packages/XCFKit --filter "BlendModeTests|FixtureTests"`. Expected: FAIL.
-- [ ] **Step 3: Implement.** Composite formulas (la = layer alpha × opacity × mask, ia = backdrop alpha, a = backdrop color, b = layer color, c = blend result; all straight alpha):
+- [x] **Step 2: Run** `swift test --package-path Packages/XCFKit --filter "BlendModeTests|FixtureTests"`. Expected: FAIL.
+- [x] **Step 3: Implement.** Composite formulas (la = layer alpha × opacity × mask, ia = backdrop alpha, a = backdrop color, b = layer color, c = blend result; all straight alpha):
 
   ```
   union:          oa = la + ia - la*ia ;  out = oa > 0 ? (la*(1-ia)*b + ia*(1-la)*a + la*ia*c) / oa : 0
@@ -595,10 +595,10 @@ xcf-quicklook/
   3. Convert the result back to linear for the canvas.
   4. Clamp blend results to 0…1 for legacy modes; clamp the final canvas to 0…1.
   5. `isBottommost` = this layer is the lowest visible layer of the root stack.
-- [ ] **Step 4: Run tests.** Expected: PASS.
+- [x] **Step 4: Run tests.** Expected: PASS.
 
   If a legacy fixture fails while its non-legacy twin passes: dump `compositeMode/space` from the fixture (they are stored) and check the space conversion order before changing any formula. If a formula still disagrees with GIMP, adjust it only to match the GIMP reference PNGs, and record the deviation in a comment citing the fixture name.
-- [ ] **Step 5: Commit.** `git add -A && git commit -m "feat(XCFKit): common blend modes, composite modes and spaces"`
+- [x] **Step 5: Commit.** `git add -A && git commit -m "feat(XCFKit): common blend modes, composite modes and spaces"`
 
 ### Task 11: Layer groups
 
