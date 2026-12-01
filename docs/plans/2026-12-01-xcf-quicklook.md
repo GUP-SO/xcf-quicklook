@@ -614,20 +614,20 @@ xcf-quicklook/
 
 **Does NOT cover:** true pass-through semantics (a pass-through group renders as a Normal-mode isolated group).
 
-- [ ] **Step 1: Write failing tests.**
+- [x] **Step 1: Write failing tests.**
   - `testGroupOpacityAppliesOnce`: a group at opacity 0.5 holding one opaque black child, over white → mid-gray (≈ 0.5 alpha mix in the group's composite space), not 0.25.
   - `testHiddenGroupHidesChildren`.
   - `testGroupMask`: a group mask `[0, 255]` behaves like a layer mask on the group result.
   - `testNestedDepthRecursion`: a 3-deep group renders.
   - `FixtureTests` at MAE ≤ 2.0 / maxDelta ≤ 16: `group-basic`, `group-nested`, `group-mask`, `group-bottom-multiply`.
   - `group-passthrough`: compare at MAE ≤ 6.0 / maxDelta ≤ 64. Pass-through is a documented approximation; the test asserts only that it is close.
-- [ ] **Step 2: Run** `swift test --package-path Packages/XCFKit --filter "RendererTests|FixtureTests"`. Expected: the new tests FAIL.
-- [ ] **Step 3: Implement.**
+- [x] **Step 2: Run** `swift test --package-path Packages/XCFKit --filter "RendererTests|FixtureTests"`. Expected: the new tests FAIL.
+- [x] **Step 3: Implement.**
   - A group renders its children (bottom-to-top, recursively) into a fresh transparent target-size buffer using the same compositing.
   - The result is then treated as the group's layer buffer: apply the group mask (mask positioned at the group's offsets and size), the group opacity and the group mode.
   - If `group-bottom-multiply` fails, apply the bottommost-forced-Normal rule per stack (each group too) instead of root-only, and keep whichever matches the fixture.
-- [ ] **Step 4: Run tests.** Expected: PASS.
-- [ ] **Step 5: Commit.** `git add -A && git commit -m "feat(XCFKit): render nested layer groups and group masks"`
+- [x] **Step 4: Run tests.** Expected: PASS.
+- [x] **Step 5: Commit.** `git add -A && git commit -m "feat(XCFKit): render nested layer groups and group masks"`
 
 ### Task 12: Robustness and performance
 
@@ -641,14 +641,14 @@ xcf-quicklook/
 
 **Security flag:** security
 
-- [ ] **Step 1: Write the tests.**
+- [x] **Step 1: Write the tests.**
   - `testTruncationNeverCrashes`: for each fixture except `large`, for every prefix length in `stride(from: 0, to: count, by: max(1, count/200))`, `try? XCFRenderer(document: XCFDocument(data: prefix)).renderPixels(maxPixelSize: 64)` returns or throws.
   - `testMutationFuzz`: seeded generator (`SplitMix64(seed: 0xC0FFEE)`), 2,000 iterations over the fixtures except `large`. Each iteration flips 1–8 random bytes, then parses + renders at 64 px inside `try?`. Must complete.
   - `testHugeDeclaredDimensions`: the builder sets a 200_000×200_000 canvas with one 1×1 layer → parse OK, render at 256 completes in < 1 s.
   - `testLargeFixturePerformance`: `large.xcf` at maxPixelSize 512 completes in < 3 s (Release: run with `-c release`). Use `measure(metrics: [XCTMemoryMetric(), XCTClockMetric()])` for reporting.
-- [ ] **Step 2: Run** `swift test --package-path Packages/XCFKit -c release -Xswiftc -enable-testing --filter RobustnessTests`. Expected: PASS. Any crash (trap) is a bug: fix it in source with a throwing check. Add the failing input as a named regression test in `RobustnessTests` before fixing.
-- [ ] **Step 3: Run the full suite.** `swift test --package-path Packages/XCFKit`. Expected: all PASS.
-- [ ] **Step 4: Commit.** `git add -A && git commit -m "test(XCFKit): truncation and mutation fuzzing, performance budget"`
+- [x] **Step 2: Run** `swift test --package-path Packages/XCFKit -c release -Xswiftc -enable-testing --filter RobustnessTests`. Expected: PASS. Any crash (trap) is a bug: fix it in source with a throwing check. Add the failing input as a named regression test in `RobustnessTests` before fixing.
+- [x] **Step 3: Run the full suite.** `swift test --package-path Packages/XCFKit`. Expected: all PASS.
+- [x] **Step 4: Commit.** `git add -A && git commit -m "test(XCFKit): truncation and mutation fuzzing, performance budget"`
 
 ---
 
