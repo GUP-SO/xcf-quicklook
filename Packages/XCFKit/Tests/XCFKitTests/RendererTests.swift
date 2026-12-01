@@ -2,6 +2,15 @@ import XCTest
 import CoreGraphics
 @testable import XCFKit
 
+private extension LayerSpec {
+    func withPath(_ path: [UInt32]) -> LayerSpec {
+        var s = self
+        s.extraProperties.append((30, path.flatMap { v in
+            [UInt8(v >> 24 & 0xFF), UInt8(v >> 16 & 0xFF), UInt8(v >> 8 & 0xFF), UInt8(v & 0xFF)] }))
+        return s
+    }
+}
+
 final class RendererTests: XCTestCase {
     private func be32(_ v: UInt32) -> [UInt8] {
         [UInt8(v >> 24 & 0xFF), UInt8(v >> 16 & 0xFF), UInt8(v >> 8 & 0xFF), UInt8(v & 0xFF)]
@@ -305,6 +314,82 @@ final class RendererTests: XCTestCase {
         off.extraProperties.append((35, be32(3)))  // composite mode: clip to layer
         let img = try render(1, 1, [off, solid("bg", w: 1, h: 1, [255, 0, 0, 255])])
         XCTAssertEqual(img.pixels[0].w, 0)
+    }
+
+    // MARK: - Pass-through groups
+
+    private func passThrough(_ name: String, w: Int, h: Int, path: [UInt32] = []) -> LayerSpec {
+        var g = group(name, w: w, h: h, path: path)
+        g.mode = 61
+        return g
+    }
+
+    private func screen(_ rgba: [UInt8], path: [UInt32]) -> LayerSpec {
+        var s = solid("screen", w: 1, h: 1, rgba)
+        s.mode = 31
+        return path.isEmpty ? s : child(s, path: path)
+    }
+
+    func testPassThroughInlinesChildren() throws {
+        // Screen over the backdrop below the group, exactly as if the child sat in the parent stack.
+        let bg = solid("bg", w: 1, h: 1, [0, 0, 255, 255])
+        let inlined = try render(1, 1, [passThrough("pt", w: 1, h: 1), screen([255, 0, 0, 255], path: [0, 0]), bg])
+        let direct = try render(1, 1, [screen([255, 0, 0, 255], path: []), bg])
+        assertPixel(inlined.pixels[0], SIMD4(1, 0, 1, 1))
+        assertPixel(inlined.pixels[0], direct.pixels[0], accuracy: 0)
+    }
+
+    func testPassThroughNestedInlines() throws {
+        let bg = solid("bg", w: 1, h: 1, [0, 0, 255, 255])
+        let img = try render(1, 1, [passThrough("outer", w: 1, h: 1), passThrough("inner", w: 1, h: 1, path: [0, 0]),
+                                    screen([255, 0, 0, 255], path: [0, 0, 0]), bg])
+        assertPixel(img.pixels[0], SIMD4(1, 0, 1, 1))
+    }
+
+    func testPassThroughWithOpacityUsesIsolatedGroup() throws {
+        // Below 100% the group is isolated: the Screen child is the group's lowest layer, drawn as Normal
+        // red, and the group is mixed 50% over blue in linear light.
+        var pt = passThrough("pt", w: 1, h: 1)
+        pt.opacity = 128
+        var normal = group("g", w: 1, h: 1)
+        normal.opacity = 128
+        normal.mode = 28  // Normal (non-legacy): linear composite space, like pass-through
+        let bg = solid("bg", w: 1, h: 1, [0, 0, 255, 255])
+        let img = try render(1, 1, [pt, screen([255, 0, 0, 255], path: [0, 0]), bg])
+        let reference = try render(1, 1, [normal, solid("red", w: 1, h: 1, [255, 0, 0, 255]).withPath([0, 0]), bg])
+        assertPixel(img.pixels[0], reference.pixels[0], accuracy: 0)
+        XCTAssertEqual(img.pixels[0].x, linearToSrgb(128.0 / 255.0), accuracy: 0.002)
+        XCTAssertEqual(img.pixels[0].z, linearToSrgb(1 - 128.0 / 255.0), accuracy: 0.002)
+    }
+
+    func testPassThroughWithMaskUsesIsolatedGroup() throws {
+        var pt = passThrough("pt", w: 1, h: 1)
+        pt.mask = [255]
+        let img = try render(1, 1, [pt, screen([255, 0, 0, 255], path: [0, 0]), solid("bg", w: 1, h: 1, [0, 0, 255, 255])])
+        assertPixel(img.pixels[0], red)
+    }
+
+    func testPassThroughLowestInRootStack() throws {
+        // The group is the lowest element of the root stack, so its lowest visible child (Multiply green)
+        // is the image's bottommost layer and drawn as Normal; the Screen child then screens onto it.
+        var mult = child(solid("mult", w: 1, h: 1, [0, 255, 0, 255]), path: [0, 1])
+        mult.mode = 30
+        var hidden = child(solid("hidden", w: 1, h: 1, [0, 0, 255, 255]), path: [0, 2])
+        hidden.visible = false
+        let img = try render(1, 1, [passThrough("pt", w: 1, h: 1), screen([255, 0, 0, 255], path: [0, 0]), mult, hidden])
+        assertPixel(img.pixels[0], SIMD4(1, 1, 0, 1))
+    }
+
+    func testLayerAboveEmptyPassThroughIsNotBottommost() throws {
+        // A pass-through group with no visible children contributes nothing; the multiply layer above
+        // it still multiplies onto the background below.
+        var hidden = child(solid("hidden", w: 1, h: 1, [0, 0, 0, 255]), path: [1, 0])
+        hidden.visible = false
+        var mult = solid("mult", w: 1, h: 1, [255, 0, 0, 255])
+        mult.mode = 30
+        let img = try render(1, 1, [mult, passThrough("pt", w: 1, h: 1, path: [1]), hidden,
+                                    solid("bg", w: 1, h: 1, [255, 255, 0, 255])])
+        assertPixel(img.pixels[0], red)
     }
 
     // MARK: - Robustness

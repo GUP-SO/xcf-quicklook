@@ -84,9 +84,8 @@ final class FixtureTests: XCTestCase {
     func testGroupNested() throws { try checkMode("group-nested") }
     func testGroupMask() throws { try checkMode("group-mask") }
     func testGroupBottomMultiply() throws { try checkMode("group-bottom-multiply") }
-    /// Pass-through renders as a Normal isolated group (a documented approximation), so it is only
-    /// required to be close.
-    func testGroupPassthrough() throws { try check("group-passthrough", maxMAE: 6.0, maxDelta: 64) }
+    /// A pass-through group at full opacity without a mask is rendered exactly (children inlined).
+    func testGroupPassthrough() throws { try checkMode("group-passthrough") }
 
     /// Hue (LCH) is not implemented and falls back to Normal; only checked to render.
     func testModeUnsupportedRenders() throws {

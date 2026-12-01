@@ -112,10 +112,11 @@ public struct XCFRenderer {
     }
 
     /// Composites `layers` (top-to-bottom) onto a fresh transparent canvas covering `region`
-    /// (premultiplied, linear light). In every stack (the image and each group) the lowest visible
-    /// layer is drawn as Normal.
-    private func renderStack(_ layers: [XCFLayer], region: TargetRect,
+    /// (premultiplied, linear light). Exact pass-through groups are first replaced by their children.
+    /// In every stack (the image and each isolated group) the lowest visible layer is drawn as Normal.
+    private func renderStack(_ stack: [XCFLayer], region: TargetRect,
                              context: RenderContext) throws -> [SIMD4<Float>] {
+        let layers = Self.inliningPassThrough(stack)
         var canvas = [SIMD4<Float>](repeating: .zero, count: region.width * region.height)
         // GIMP picks the bottommost *visible* layer even when it has no pixels on the canvas.
         let bottommostIndex = layers.lastIndex { $0.visible && !$0.isFloatingSelection }
@@ -134,7 +135,8 @@ public struct XCFRenderer {
             }
             var pixels: [SIMD4<Float>]
             if layer.isGroup {
-                // The group's own pixels are not used. Pass-through renders as an isolated Normal group.
+                // The group's own pixels are not used. A pass-through group that was not inlined (opacity
+                // below 100% or an applied mask) renders as an isolated Normal group (approximation).
                 pixels = try renderStack(layer.children, region: rect, context: context)
                 if layer.applyMask, let mask = layer.mask {
                     try applyGroupMask(mask, of: layer, to: &pixels, rect: rect, context: context)
@@ -146,6 +148,18 @@ public struct XCFRenderer {
             compositeLayer(buffer, onto: &canvas, layer: layer, isBottommost: isBottommost)
         }
         return canvas
+    }
+
+    /// Replaces each visible pass-through group (mode 61) at full opacity without an applied mask by its
+    /// children, recursively: GIMP then composites them directly onto the stack below the group. Other
+    /// pass-through groups stay and are rendered as isolated Normal groups.
+    private static func inliningPassThrough(_ layers: [XCFLayer]) -> [XCFLayer] {
+        func isExactPassThrough(_ l: XCFLayer) -> Bool {
+            l.isGroup && l.mode == 61 && l.visible && !l.isFloatingSelection && l.opacity == 1
+                && !(l.applyMask && l.mask != nil)
+        }
+        guard layers.contains(where: isExactPassThrough) else { return layers }
+        return layers.flatMap { isExactPassThrough($0) ? inliningPassThrough($0.children) : [$0] }
     }
 
     /// Multiplies a rendered group buffer covering `rect` by the group's mask. The mask has the group
