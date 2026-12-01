@@ -185,7 +185,7 @@ final class RendererTests: XCTestCase {
         assertPixel(img.pixels[0], SIMD4(0.498, 0.498, 0.498, 1), accuracy: 0.01)
     }
 
-    func testHiddenGroupSkipsChildren() throws {
+    func testHiddenGroupHidesChildren() throws {
         var group = solid("g", w: 1, h: 1, [0, 255, 0, 255])
         group.extraProperties.append((29, []))
         group.visible = false
@@ -193,6 +193,118 @@ final class RendererTests: XCTestCase {
         child.extraProperties.append((30, be32(0) + be32(0)))
         let img = try render(1, 1, [group, child, solid("bg", w: 1, h: 1, [255, 0, 0, 255])])
         assertPixel(img.pixels[0], red)
+    }
+
+    /// Group layer spec (its own pixels are ignored) with an optional item path.
+    private func group(_ name: String, w: Int, h: Int, path: [UInt32] = []) -> LayerSpec {
+        var g = solid(name, w: w, h: h, [0, 255, 0, 255])
+        g.extraProperties.append((29, []))
+        if !path.isEmpty { g.extraProperties.append((30, path.flatMap { be32($0) })) }
+        return g
+    }
+
+    private func child(_ spec: LayerSpec, path: [UInt32]) -> LayerSpec {
+        var c = spec
+        c.extraProperties.append((30, path.flatMap { be32($0) }))
+        return c
+    }
+
+    func testGroupOpacityAppliesOnce() throws {
+        var g = group("g", w: 1, h: 1)
+        g.opacity = 128
+        let img = try render(1, 1, [g, child(solid("c", w: 1, h: 1, [0, 0, 0, 255]), path: [0, 0]),
+                                    solid("bg", w: 1, h: 1, [255, 255, 255, 255])])
+        // 0.5 mix of black over white in the (perceptual) composite space, not 0.25.
+        XCTAssertEqual(img.pixels[0].x, 1 - 128.0 / 255.0, accuracy: 0.01)
+        XCTAssertEqual(img.pixels[0].w, 1, accuracy: 0.0001)
+    }
+
+    func testGroupMask() throws {
+        var g = group("g", w: 2, h: 1)
+        g.mask = [0, 255]
+        let img = try render(2, 1, [g, child(solid("c", w: 2, h: 1, [0, 0, 0, 255]), path: [0, 0]),
+                                    solid("bg", w: 2, h: 1, [255, 255, 255, 255])])
+        assertPixel(img.pixels[0], white)
+        assertPixel(img.pixels[1], black)
+    }
+
+    func testGroupMaskDisabled() throws {
+        var g = group("g", w: 2, h: 1)
+        g.mask = [0, 255]
+        g.extraProperties.append((11, be32(0)))
+        let img = try render(2, 1, [g, child(solid("c", w: 2, h: 1, [0, 0, 0, 255]), path: [0, 0]),
+                                    solid("bg", w: 2, h: 1, [255, 255, 255, 255])])
+        assertPixel(img.pixels[0], black)
+        assertPixel(img.pixels[1], black)
+    }
+
+    func testGroupMaskPositionedAtGroupOffsets() throws {
+        // The mask covers the group's stored rectangle (x 1..<3); the child spans the whole canvas.
+        // Outside the mask's area the group contributes nothing.
+        var g = group("g", w: 2, h: 1)
+        g.offset = (1, 0)
+        g.mask = [255, 0]
+        let img = try render(4, 1, [g, child(solid("c", w: 4, h: 1, [0, 0, 0, 255]), path: [0, 0]),
+                                    solid("bg", w: 4, h: 1, [255, 255, 255, 255])])
+        assertPixel(img.pixels[0], white)
+        assertPixel(img.pixels[1], black)
+        assertPixel(img.pixels[2], white)
+        assertPixel(img.pixels[3], white)
+    }
+
+    func testGroupMaskDownsampled() throws {
+        // Half of the canvas pixels behind the single target pixel are masked out.
+        var g = group("g", w: 2, h: 2)
+        g.mask = [0, 255, 255, 0]
+        let img = try render(2, 2, [g, child(solid("c", w: 2, h: 2, [255, 255, 255, 255]), path: [0, 0])],
+                             max: 1)
+        assertPixel(img.pixels[0], SIMD4(1, 1, 1, 0.5))
+    }
+
+    func testGroupMaskTilesCountTowardsDecodedTiles() throws {
+        var g = group("g", w: 2, h: 1)
+        g.mask = [0, 255]
+        let doc = try document(2, 1, [g, child(solid("c", w: 2, h: 1, [0, 0, 0, 255]), path: [0, 0])])
+        XCTAssertNoThrow(try XCFRenderer(document: doc, limits: Limits(maxDecodedTiles: 2)).renderPixels(maxPixelSize: 8))
+        XCTAssertThrowsError(try XCFRenderer(document: doc, limits: Limits(maxDecodedTiles: 1)).renderPixels(maxPixelSize: 8)) {
+            XCTAssertEqual($0 as? XCFError, .limitExceeded("decoded tiles"))
+        }
+    }
+
+    func testNestedDepthRecursion() throws {
+        var g1 = group("g1", w: 3, h: 1)
+        g1.opacity = 128
+        let g2 = group("g2", w: 3, h: 1, path: [0, 0])
+        let g3 = group("g3", w: 3, h: 1, path: [0, 0, 0])
+        var black = solid("black", w: 1, h: 1, [0, 0, 0, 255])
+        black.offset = (1, 0)
+        let doc = try document(3, 1, [g1, g2, g3, child(black, path: [0, 0, 0, 0]),
+                                      solid("bg", w: 3, h: 1, [255, 255, 255, 255])])
+        XCTAssertEqual(doc.layers[0].children[0].children[0].children.count, 1)
+        let img = try XCFRenderer(document: doc).renderPixels(maxPixelSize: 16)
+        assertPixel(img.pixels[0], white)
+        XCTAssertEqual(img.pixels[1].x, 1 - 128.0 / 255.0, accuracy: 0.01)
+        assertPixel(img.pixels[2], white)
+    }
+
+    func testGroupBottomChildDrawnAsNormal() throws {
+        // The lowest visible child of a group ignores its mode, as in the root stack: a multiply child
+        // at the bottom of a group is drawn as Normal into the group instead of clipping to nothing.
+        var mult = solid("mult", w: 1, h: 1, [255, 0, 0, 255])
+        mult.mode = 30
+        let img = try render(1, 1, [group("g", w: 1, h: 1), child(mult, path: [0, 0]),
+                                    solid("bg", w: 1, h: 1, [0, 0, 255, 255])])
+        assertPixel(img.pixels[0], red)
+    }
+
+    func testClipToLayerWithoutPixelsClearsBackdrop() throws {
+        // A visible clip-to-layer layer that lies off the canvas still makes the backdrop transparent.
+        var off = solid("off", w: 1, h: 1, [0, 0, 0, 255])
+        off.offset = (10, 10)
+        off.mode = 28
+        off.extraProperties.append((35, be32(3)))  // composite mode: clip to layer
+        let img = try render(1, 1, [off, solid("bg", w: 1, h: 1, [255, 0, 0, 255])])
+        XCTAssertEqual(img.pixels[0].w, 0)
     }
 
     // MARK: - Robustness

@@ -78,6 +78,16 @@ final class FixtureTests: XCTestCase {
     func testModeDifference() throws { try checkMode("mode-difference") }
     func testModeDifferenceLegacy() throws { try checkMode("mode-difference-legacy") }
 
+    // MARK: - Groups
+
+    func testGroupBasic() throws { try checkMode("group-basic") }
+    func testGroupNested() throws { try checkMode("group-nested") }
+    func testGroupMask() throws { try checkMode("group-mask") }
+    func testGroupBottomMultiply() throws { try checkMode("group-bottom-multiply") }
+    /// Pass-through renders as a Normal isolated group (a documented approximation), so it is only
+    /// required to be close.
+    func testGroupPassthrough() throws { try check("group-passthrough", maxMAE: 6.0, maxDelta: 64) }
+
     /// Hue (LCH) is not implemented and falls back to Normal; only checked to render.
     func testModeUnsupportedRenders() throws {
         let xcf = try XCTUnwrap(url("mode-unsupported", "xcf"), "fixture mode-unsupported missing")

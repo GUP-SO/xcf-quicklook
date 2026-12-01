@@ -79,7 +79,7 @@ public struct XCFRenderer {
                              targetWidth: tw, targetHeight: th),
             budget: TileBudget(maxTiles: limits.maxDecodedTiles, deadline: limits.deadline))
         let full = TargetRect(x: 0, y: 0, width: tw, height: th)
-        let canvas = try renderStack(document.layers, region: full, isRoot: true, context: context)
+        let canvas = try renderStack(document.layers, region: full, context: context)
         let pixels = canvas.map { p -> SIMD4<Float> in
             let a = clamp01(p.w)
             guard a > 0 else { return SIMD4(0, 0, 0, 0) }
@@ -112,25 +112,91 @@ public struct XCFRenderer {
     }
 
     /// Composites `layers` (top-to-bottom) onto a fresh transparent canvas covering `region`
-    /// (premultiplied, linear light). In the root stack, the lowest visible layer is drawn as Normal.
-    private func renderStack(_ layers: [XCFLayer], region: TargetRect, isRoot: Bool,
+    /// (premultiplied, linear light). In every stack (the image and each group) the lowest visible
+    /// layer is drawn as Normal.
+    private func renderStack(_ layers: [XCFLayer], region: TargetRect,
                              context: RenderContext) throws -> [SIMD4<Float>] {
         var canvas = [SIMD4<Float>](repeating: .zero, count: region.width * region.height)
         // GIMP picks the bottommost *visible* layer even when it has no pixels on the canvas.
-        let bottommostIndex = isRoot ? layers.lastIndex { $0.visible && !$0.isFloatingSelection } : nil
+        let bottommostIndex = layers.lastIndex { $0.visible && !$0.isFloatingSelection }
         for (index, layer) in layers.enumerated().reversed() {
-            guard let rect = targetRect(of: layer, grid: context.grid) else { continue }
-            let pixels: [SIMD4<Float>]
+            let isBottommost = index == bottommostIndex
+            guard let rect = targetRect(of: layer, grid: context.grid) else {
+                // A visible layer without pixels on the canvas is fully transparent; with clip to layer
+                // or intersection that still clears the backdrop.
+                if layer.visible, !layer.isFloatingSelection {
+                    let composite = resolveMode(layer: layer, isBottommost: isBottommost).composite
+                    if composite == .clipToLayer || composite == .intersection {
+                        canvas = [SIMD4<Float>](repeating: .zero, count: canvas.count)
+                    }
+                }
+                continue
+            }
+            var pixels: [SIMD4<Float>]
             if layer.isGroup {
-                // Group masks and pass-through are handled by later tasks; the group's own pixels are not used.
-                pixels = try renderStack(layer.children, region: rect, isRoot: false, context: context)
+                // The group's own pixels are not used. Pass-through renders as an isolated Normal group.
+                pixels = try renderStack(layer.children, region: rect, context: context)
+                if layer.applyMask, let mask = layer.mask {
+                    try applyGroupMask(mask, of: layer, to: &pixels, rect: rect, context: context)
+                }
             } else {
                 pixels = try rasterize(layer, rect: rect, context: context)
             }
             let buffer = LayerBuffer(rect: rect, destination: region, pixels: pixels)
-            compositeLayer(buffer, onto: &canvas, layer: layer, isBottommost: index == bottommostIndex)
+            compositeLayer(buffer, onto: &canvas, layer: layer, isBottommost: isBottommost)
         }
         return canvas
+    }
+
+    /// Multiplies a rendered group buffer covering `rect` by the group's mask. The mask has the group
+    /// layer's stored size and sits at its offsets; outside that area the group contributes nothing.
+    /// Each target pixel is scaled by the mean mask value over the canvas pixels it covers.
+    private func applyGroupMask(_ mask: XCFChannel, of layer: XCFLayer, to pixels: inout [SIMD4<Float>],
+                                rect: TargetRect, context: RenderContext) throws {
+        let hierarchy = mask.hierarchy
+        guard hierarchy.width == layer.width, hierarchy.height == layer.height else {
+            throw XCFError.corrupt("mask size differs from layer")
+        }
+        let grid = context.grid
+        var coverage = [Float](repeating: 0, count: rect.width * rect.height)
+        // Canvas area of the group buffer and of the mask; zero coverage outside their intersection.
+        let x0 = max(0, layer.x, grid.firstColumn(rect.x)), x1 = min(document.width, layer.x + layer.width,
+                                                                       grid.firstColumn(rect.x + rect.width))
+        let y0 = max(0, layer.y, grid.firstRow(rect.y)), y1 = min(document.height, layer.y + layer.height,
+                                                                   grid.firstRow(rect.y + rect.height))
+        if x0 < x1, y0 < y1 {
+            let tilesX = (hierarchy.width + 63) / 64
+            let col0 = (x0 - layer.x) / 64, col1 = (x1 - 1 - layer.x) / 64
+            let row0 = (y0 - layer.y) / 64, row1 = (y1 - 1 - layer.y) / 64
+            for tileRow in row0...row1 {
+                for tileCol in col0...col1 {
+                    let index = tileRow * tilesX + tileCol
+                    guard index < hierarchy.tileOffsets.count else { throw XCFError.corrupt("tile index out of range") }
+                    let tile = tileRect(index: index, hierarchy: hierarchy)
+                    guard tile.width > 0, tile.height > 0 else { continue }
+                    try context.budget.charge()
+                    let values = convertMask(try decodeTile(index: index, hierarchy: hierarchy, in: document),
+                                             pixelCount: tile.width * tile.height, precision: document.precision)
+                    let ox = layer.x + tile.x, oy = layer.y + tile.y
+                    let lx0 = max(0, x0 - ox), lx1 = min(tile.width, x1 - ox)
+                    let ly0 = max(0, y0 - oy), ly1 = min(tile.height, y1 - oy)
+                    guard lx0 < lx1, ly0 < ly1 else { continue }
+                    for ly in ly0..<ly1 {
+                        let rowBase = (grid.rowIndex[oy + ly] - rect.y) * rect.width - rect.x
+                        for lx in lx0..<lx1 {
+                            coverage[rowBase + grid.columnIndex[ox + lx]] += values[ly * tile.width + lx]
+                        }
+                    }
+                }
+            }
+        }
+        for by in 0..<rect.height {
+            let rowCount = grid.rowCounts[rect.y + by]
+            for bx in 0..<rect.width {
+                let i = by * rect.width + bx
+                pixels[i] *= coverage[i] / Float(grid.columnCounts[rect.x + bx] * rowCount)
+            }
+        }
     }
 
     /// Canvas-space rectangle `[x0, x1) × [y0, y1)` of a pixel layer, clipped to the canvas. Nil for
@@ -385,6 +451,21 @@ private struct SampleGrid {
         }
         (columnIndex, columnCounts) = map(canvasWidth, targetWidth)
         (rowIndex, rowCounts) = map(canvasHeight, targetHeight)
+    }
+
+    /// First canvas column that maps to target column `t` (the canvas width when `t` is past the end).
+    func firstColumn(_ t: Int) -> Int { Self.firstIndex(of: t, in: columnIndex) }
+    /// First canvas row that maps to target row `t` (the canvas height when `t` is past the end).
+    func firstRow(_ t: Int) -> Int { Self.firstIndex(of: t, in: rowIndex) }
+
+    /// `index` is non-decreasing, so this is a lower-bound binary search.
+    private static func firstIndex(of t: Int, in index: [Int]) -> Int {
+        var lo = 0, hi = index.count
+        while lo < hi {
+            let mid = (lo + hi) / 2
+            if index[mid] < t { lo = mid + 1 } else { hi = mid }
+        }
+        return lo
     }
 }
 
