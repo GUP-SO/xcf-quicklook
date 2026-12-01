@@ -7,7 +7,7 @@ public struct Limits: Sendable {
     public var maxWorkingBytes = 256 * 1024 * 1024
     /// Maximum number of layer and mask tiles one render may decode.
     public var maxDecodedTiles = 1_000_000
-    /// When set, a render throws `.limitExceeded("time")` once this moment has passed.
+    /// When set, parsing and rendering throw `.limitExceeded("time")` once this moment has passed.
     public var deadline: Date?
 
     public init(

@@ -26,16 +26,24 @@ struct PropertyList {
     /// Parses properties until the end marker. Every iteration consumes at least 8 bytes,
     /// so the loop terminates on any input (running out of data throws `.truncated`).
     /// `version` is the XCF file version; it selects version-dependent layouts (e.g. PROP_USER_UNIT).
-    static func parse(_ r: inout ByteReader, context: PropertyContext, version: Int = Int.max) throws -> [Property] {
+    /// When a `budget` is given, every property (8-byte header plus the payload bytes consumed) is
+    /// charged to it and counted as one step.
+    static func parse(_ r: inout ByteReader, context: PropertyContext, version: Int = Int.max,
+                      budget: ParseBudget? = nil) throws -> [Property] {
         var result: [Property] = []
         while true {
+            let start = r.offset
             let type = try r.u32()
             let length = try r.u32()
             if type == 0 {
                 if length != 0 { try r.skip(Int(length)) }
+                try budget?.charge(r.offset - start)
                 return result
             }
-            result.append(try parseOne(&r, type: type, length: length, context: context, version: version))
+            let property = try parseOne(&r, type: type, length: length, context: context, version: version)
+            try budget?.charge(r.offset - start)
+            try budget?.step()
+            result.append(property)
         }
     }
 
@@ -94,10 +102,10 @@ struct PropertyList {
             // Declared length is wrong in all GIMP releases: parse the fields and discard them.
             _ = try r.f32()
             _ = try r.u32()
-            for _ in 0..<3 { _ = try r.string() }
+            for _ in 0..<3 { try r.skipString() }
             if version < 21 {
-                _ = try r.string()
-                _ = try r.string()
+                try r.skipString()
+                try r.skipString()
             }
             return .unknown(type: 24)
         case (.image, 23):
@@ -107,7 +115,7 @@ struct PropertyList {
             // A path takes at least 4 (name) + 4 + 1 + 4 + 4 + 4 + 4 bytes.
             guard n <= (r.count - r.offset) / 25 else { throw XCFError.truncated }
             for _ in 0..<n {
-                _ = try r.string()
+                try r.skipString()
                 _ = try r.u32()
                 _ = try r.u8()
                 _ = try r.u32()

@@ -63,6 +63,33 @@ final class ByteReaderTests: XCTestCase {
         XCTAssertEqual(try r.string(), "\u{FFFD}")
     }
 
+    func testStringPrefixDecodesOnlyFirstBytes() throws {
+        var r = reader([0, 0, 0, 5, 0x61, 0x62, 0x63, 0x64, 0, 7])
+        XCTAssertEqual(try r.string(maxDecodedBytes: 2), "ab")
+        XCTAssertEqual(r.offset, 9)
+        var empty = reader([0, 0, 0, 0])
+        XCTAssertEqual(try empty.string(maxDecodedBytes: 2), "")
+        XCTAssertEqual(empty.offset, 4)
+        var unterminated = reader([0, 0, 0, 3, 0x61, 0x62, 0x63])
+        XCTAssertThrowsError(try unterminated.string(maxDecodedBytes: 1)) {
+            guard case .corrupt = $0 as? XCFError else { return XCTFail("\($0)") }
+        }
+    }
+
+    func testSkipString() throws {
+        var r = reader([0, 0, 0, 3, 0x68, 0x69, 0, 0, 0, 0, 0, 7])
+        try r.skipString()
+        XCTAssertEqual(r.offset, 7)
+        try r.skipString()
+        XCTAssertEqual(r.offset, 11)
+        var huge = reader([0xFF, 0xFF, 0xFF, 0xFF, 0x41])
+        XCTAssertThrowsError(try huge.skipString()) { XCTAssertEqual($0 as? XCFError, .truncated) }
+        var unterminated = reader([0, 0, 0, 2, 0x68, 0x69])
+        XCTAssertThrowsError(try unterminated.skipString()) {
+            guard case .corrupt = $0 as? XCFError else { return XCTFail("\($0)") }
+        }
+    }
+
     func testTruncated() {
         var r = reader([1, 2, 3])
         XCTAssertThrowsError(try r.u32()) { XCTAssertEqual($0 as? XCFError, .truncated) }

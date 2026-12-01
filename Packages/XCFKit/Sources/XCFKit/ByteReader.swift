@@ -85,11 +85,35 @@ struct ByteReader {
 
     /// Reads a u32 length (including the NUL terminator) followed by that many bytes.
     mutating func string() throws -> String {
+        try string(maxDecodedBytes: Int.max)
+    }
+
+    /// Like `string()`, but decodes at most the first `maxDecodedBytes` bytes. The rest is skipped
+    /// after the same bounds and terminator checks, without being copied.
+    mutating func string(maxDecodedBytes: Int) throws -> String {
+        let (start, contentEnd, e) = try stringBounds()
+        let n = min(contentEnd - start, max(0, maxDecodedBytes))
+        let s = data.startIndex + start
+        let value = data[s..<(s + n)].withUnsafeBytes {
+            String(decoding: $0.assumingMemoryBound(to: UInt8.self), as: UTF8.self)
+        }
+        offset = e
+        return value
+    }
+
+    /// Skips a string after checking its bounds and terminator.
+    mutating func skipString() throws {
+        offset = try stringBounds().end
+    }
+
+    /// Reads the u32 length of a string (including the NUL terminator, 0 for an empty string without
+    /// one) and validates it. Returns the content start, the content end and the end past the terminator.
+    private mutating func stringBounds() throws -> (start: Int, contentEnd: Int, end: Int) {
         let length = Int(try u32())
-        if length == 0 { return "" }
-        let raw = try take(length)
-        guard raw.last == 0 else { throw XCFError.corrupt("string not NUL-terminated") }
-        return String(decoding: raw.dropLast(), as: UTF8.self)
+        if length == 0 { return (offset, offset, offset) }
+        let e = try end(of: length)
+        guard data[data.startIndex + e - 1] == 0 else { throw XCFError.corrupt("string not NUL-terminated") }
+        return (offset, e - 1, e)
     }
 
     mutating func bytes(_ n: Int) throws -> Data {

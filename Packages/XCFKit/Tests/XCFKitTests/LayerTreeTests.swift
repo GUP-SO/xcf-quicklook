@@ -190,7 +190,7 @@ final class LayerTreeTests: XCTestCase {
             raw.replaceSubrange(offsets[i]..<offsets[i] + 4, with: be32(6400))
         }
         XCTAssertThrowsError(try XCFDocument(data: Data(raw))) {
-            XCTAssertEqual($0 as? XCFError, .limitExceeded("tile pointers"))
+            XCTAssertEqual($0 as? XCFError, .corrupt("shared structure"))
         }
     }
 

@@ -42,9 +42,12 @@ public struct XCFDocument {
             precision = .gamma8
         }
 
+        // Document-wide parse work budget: an honest file consumes each byte about once, so
+        // shared or overlapping structures cannot make a small file cause much more work.
+        let budget = ParseBudget(bytes: data.count, deadline: limits.deadline)
         var compression = Compression.none
         var colormap: [SIMD3<UInt8>] = []
-        for property in try PropertyList.parse(&r, context: .image, version: version) {
+        for property in try PropertyList.parse(&r, context: .image, version: version, budget: budget) {
             switch property {
             case .compression(let c):
                 guard let value = Compression(rawValue: c) else {
@@ -59,12 +62,16 @@ public struct XCFDocument {
         }
 
         var offsets: [Int] = []
+        // Offsets of layer, mask and hierarchy structures. GIMP never shares them; a shared one
+        // would make the parser repeat its work.
+        var structures = Set<Int>()
         while true {
             let p = try r.pointer()
             if p == 0 { break }
             guard offsets.count < limits.maxLayers else {
                 throw XCFError.limitExceeded("more than \(limits.maxLayers) layers")
             }
+            guard structures.insert(p).inserted else { throw XCFError.corrupt("shared structure") }
             offsets.append(p)
         }
 
@@ -77,7 +84,7 @@ public struct XCFDocument {
         self.colormap = base == .indexed ? colormap : []
         self.layers = try LayerParser.parse(
             data: data, offsets: offsets, version: version, baseType: base,
-            precision: precision, limits: limits)
+            precision: precision, limits: limits, structures: structures, budget: budget)
         self.data = data
         self.layerOffsets = offsets
     }
@@ -92,31 +99,54 @@ public struct XCFDocument {
     }
 }
 
-private struct TileBudget {
-    var remaining: Int
-    mutating func charge(_ n: Int) throws {
-        guard n <= remaining else { throw XCFError.limitExceeded("tile pointers") }
-        remaining -= n
+/// Bounds the work of one parse. Structure headers, property lists, strings, effect pointers and
+/// tile pointer lists are charged by the bytes they occupy against the file size: an honest file
+/// stores each in its own bytes, so it never runs out. Also checks `Limits.deadline`.
+final class ParseBudget {
+    private var remaining: Int
+    private let deadline: Date?
+    private var steps = 0
+
+    init(bytes: Int, deadline: Date?) {
+        remaining = bytes
+        self.deadline = deadline
+    }
+
+    func charge(_ bytes: Int) throws {
+        guard bytes <= remaining else { throw XCFError.limitExceeded("parse work") }
+        remaining -= bytes
+    }
+
+    /// Counts one property or effect pointer and checks the deadline every 4,096 steps.
+    func step() throws {
+        steps += 1
+        if steps & 4095 == 0 { try checkDeadline() }
+    }
+
+    func checkDeadline() throws {
+        if let deadline, Date() >= deadline { throw XCFError.limitExceeded("time") }
     }
 }
+
+/// Layer and channel names are kept only for inspection; longer names are cut to this many bytes.
+private let maxNameBytes = 256
 
 /// Parses layer, mask and hierarchy structures and assembles the group tree.
 private enum LayerParser {
     static func parse(
-        data: Data, offsets: [Int], version: Int, baseType: BaseType, precision: Precision, limits: Limits
+        data: Data, offsets: [Int], version: Int, baseType: BaseType, precision: Precision, limits: Limits,
+        structures: Set<Int>, budget: ParseBudget
     ) throws -> [XCFLayer] {
         var r = ByteReader(data: data, pointerSize: version >= 11 ? 8 : 4)
         var flat: [XCFLayer] = []
         var paths: [[UInt32]] = []
-        // Document-wide tile pointer budget: an honest file stores each pointer list in its own bytes,
-        // so it cannot hold more than data.count / pointerSize pointers. Shared hierarchy pointers
-        // would otherwise let a small file force huge repeated allocations.
-        var budget = TileBudget(remaining: data.count / r.pointerSize)
+        var structures = structures
         flat.reserveCapacity(offsets.count)
         for offset in offsets {
             try r.seek(to: offset)
             let (layer, path) = try parseLayer(
-                &r, version: version, baseType: baseType, precision: precision, limits: limits, budget: &budget)
+                &r, version: version, baseType: baseType, precision: precision, limits: limits,
+                structures: &structures, budget: budget)
             guard path.count <= limits.maxGroupDepth else {
                 throw XCFError.limitExceeded("group nesting deeper than \(limits.maxGroupDepth)")
             }
@@ -126,10 +156,17 @@ private enum LayerParser {
         return assemble(flat, paths)
     }
 
+    /// Records the offset of a mask or hierarchy structure; reuse of any structure offset is corrupt.
+    private static func claim(_ offset: Int, in structures: inout Set<Int>) throws {
+        guard structures.insert(offset).inserted else { throw XCFError.corrupt("shared structure") }
+    }
+
     private static func parseLayer(
         _ r: inout ByteReader, version: Int, baseType: BaseType, precision: Precision, limits: Limits,
-        budget: inout TileBudget
+        structures: inout Set<Int>, budget: ParseBudget
     ) throws -> (XCFLayer, [UInt32]) {
+        try budget.checkDeadline()
+        try budget.charge(12)
         let width = Int(try r.u32())
         let height = Int(try r.u32())
         let type = Int(try r.u32())
@@ -140,7 +177,9 @@ private enum LayerParser {
             throw XCFError.corrupt("layer type \(type) does not match image base type")
         }
         let hasAlpha = type % 2 == 1
-        let name = try r.string()
+        let nameStart = r.offset
+        let name = try r.string(maxDecodedBytes: maxNameBytes)
+        try budget.charge(r.offset - nameStart)
 
         var opacity: Float = 1
         var floatOpacity: Float?
@@ -149,7 +188,7 @@ private enum LayerParser {
         var x = 0, y = 0
         var compositeMode: Int32?, compositeSpace: Int32?, blendSpace: Int32?
         var path: [UInt32] = []
-        for property in try PropertyList.parse(&r, context: .layer, version: version) {
+        for property in try PropertyList.parse(&r, context: .layer, version: version, budget: budget) {
             switch property {
             case .opacity(let v): opacity = Float(min(v, 255)) / 255
             case .floatOpacity(let v): floatOpacity = v
@@ -168,27 +207,33 @@ private enum LayerParser {
         }
         if let f = floatOpacity { opacity = f.isNaN ? 1 : min(max(f, 0), 1) }
 
+        try budget.charge(2 * r.pointerSize)
         let hptr = try r.pointer()
         let mptr = try r.pointer()
         if version >= 20 {
             // Effect pointers up to the zero terminator; effects are ignored. Each iteration
             // consumes bytes, so running off the end throws `.truncated`.
-            while try r.pointer() != 0 {}
+            repeat {
+                try budget.charge(r.pointerSize)
+                try budget.step()
+            } while try r.pointer() != 0
         }
 
         let components = (baseType == .rgb ? 3 : 1) + (hasAlpha ? 1 : 0)
         let bytes = baseType == .indexed ? 1 : precision.bytesPerComponent
         var hierarchy: XCFHierarchy?
         if hptr != 0 {
+            try claim(hptr, in: &structures)
             try r.seek(to: hptr)
-            hierarchy = try parseHierarchy(&r, width: width, height: height, bpp: components * bytes, limits: limits, budget: &budget)
+            hierarchy = try parseHierarchy(&r, width: width, height: height, bpp: components * bytes, limits: limits, budget: budget)
         }
         var mask: XCFChannel?
         if mptr != 0 {
+            try claim(mptr, in: &structures)
             try r.seek(to: mptr)
             mask = try parseChannel(&r, layerWidth: width, layerHeight: height,
                                     bpp: precision.bytesPerComponent, limits: limits,
-                                    version: version, budget: &budget)
+                                    version: version, structures: &structures, budget: budget)
         }
         let layer = XCFLayer(
             name: name, width: width, height: height, hasAlpha: hasAlpha, x: x, y: y,
@@ -201,26 +246,33 @@ private enum LayerParser {
 
     private static func parseChannel(
         _ r: inout ByteReader, layerWidth: Int, layerHeight: Int, bpp: Int, limits: Limits,
-        version: Int, budget: inout TileBudget
+        version: Int, structures: inout Set<Int>, budget: ParseBudget
     ) throws -> XCFChannel {
+        try budget.checkDeadline()
+        try budget.charge(8)
         let width = Int(try r.u32())
         let height = Int(try r.u32())
         guard width == layerWidth, height == layerHeight else {
             throw XCFError.corrupt("mask size \(width)x\(height) differs from layer")
         }
-        _ = try r.string()
-        _ = try PropertyList.parse(&r, context: .channel, version: version)
+        let nameStart = r.offset
+        try r.skipString()
+        try budget.charge(r.offset - nameStart)
+        _ = try PropertyList.parse(&r, context: .channel, version: version, budget: budget)
+        try budget.charge(r.pointerSize)
         let hptr = try r.pointer()
         guard hptr != 0 else { throw XCFError.corrupt("mask without hierarchy") }
+        try claim(hptr, in: &structures)
         try r.seek(to: hptr)
         return XCFChannel(
             width: width, height: height,
-            hierarchy: try parseHierarchy(&r, width: width, height: height, bpp: bpp, limits: limits, budget: &budget))
+            hierarchy: try parseHierarchy(&r, width: width, height: height, bpp: bpp, limits: limits, budget: budget))
     }
 
     private static func parseHierarchy(
-        _ r: inout ByteReader, width: Int, height: Int, bpp: Int, limits: Limits, budget: inout TileBudget
+        _ r: inout ByteReader, width: Int, height: Int, bpp: Int, limits: Limits, budget: ParseBudget
     ) throws -> XCFHierarchy {
+        try budget.charge(12 + r.pointerSize)
         let hw = Int(try r.u32())
         let hh = Int(try r.u32())
         let hbpp = Int(try r.u32())
@@ -230,6 +282,7 @@ private enum LayerParser {
         guard level != 0 else { throw XCFError.corrupt("hierarchy without level") }
         // The dummy levels that follow are unused and not read.
         try r.seek(to: level)
+        try budget.charge(8)
         let lw = Int(try r.u32())
         let lh = Int(try r.u32())
         guard lw == width, lh == height else { throw XCFError.corrupt("level size differs from hierarchy") }
@@ -237,7 +290,8 @@ private enum LayerParser {
         let expected = ((width + 63) / 64) * ((height + 63) / 64)
         // Bound the allocation by the bytes actually present (tile pointers plus terminator).
         guard expected <= (r.count - r.offset) / r.pointerSize else { throw XCFError.truncated }
-        try budget.charge(expected)
+        // Tile pointers and terminator; a shared level would otherwise repeat this allocation.
+        try budget.charge((expected + 1) * r.pointerSize)
         var tiles: [Int] = []
         tiles.reserveCapacity(expected)
         while true {
