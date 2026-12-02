@@ -788,14 +788,14 @@ xcf-quicklook/
     zap trash: "~/Library/Containers/nl.gupbeheer.xcfquicklook*"
   end
   ```
-- [ ] **Step 4: One-time credentials (user action).** Ask the user to:
+- [x] **Step 4: One-time credentials (user action).** Ask the user to:
   1. Create the Developer ID Application certificate in Xcode.
   2. Run `! xcrun notarytool store-credentials xcf-quicklook-notary --apple-id <their Apple ID> --team-id <team id>`, entering an app-specific password from appleid.apple.com.
 
   Verify: `security find-identity -v -p codesigning` lists "Developer ID Application"; `xcrun notarytool history --keychain-profile xcf-quicklook-notary` succeeds.
-- [ ] **Step 5: Dry run up to the publish prompt.** Run `scripts/release.sh 0.1.0` and answer `N` at the prompt. Expected: `spctl` reports `accepted … Notarized Developer ID`; zip and dmg exist.
-- [ ] **Step 6: Quarantine test.** Run `xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" build/release/XCF-Quick-Look-0.1.0.zip`, unzip with `ditto -x -k` into `/Applications` (replacing the dev build), open the app once, then run `qlmanage -r && qlmanage -r cache && qlmanage -t -s 512 -o build/ql Packages/XCFKit/Tests/XCFKitTests/Fixtures/rgb8-two-layers.xcf`. Expected: `build/ql/rgb8-two-layers.xcf.png` is produced and shows the image.
-- [ ] **Step 7: Commit.** `git add -A && git commit -m "build: CI workflow and notarized release script"`
+- [x] **Step 5: Dry run up to the publish prompt.** Run `scripts/release.sh 0.1.0` and answer `N` at the prompt. Expected: `spctl` reports `accepted … Notarized Developer ID`; zip and dmg exist.
+- [x] **Step 6: Quarantine test.** Run `xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" build/release/XCF-Quick-Look-0.1.0.zip`, unzip with `ditto -x -k` into `/Applications` (replacing the dev build), open the app once, then run `qlmanage -r && qlmanage -r cache && qlmanage -t -s 512 -o build/ql Packages/XCFKit/Tests/XCFKitTests/Fixtures/rgb8-two-layers.xcf`. Expected: `build/ql/rgb8-two-layers.xcf.png` is produced and shows the image.
+- [x] **Step 7: Commit.** `git add -A && git commit -m "build: CI workflow and notarized release script"`
 
 ### Task 16: README, publish and announce
 
@@ -820,7 +820,7 @@ xcf-quicklook/
   8. License MIT, plus "Not affiliated with the GIMP project. GIMP is a trademark of its respective owners."
 
   Write `CONTRIBUTING.md`: how to add a fixture (`scripts/make-fixtures.sh`), how to run tests, and that no GPL code may be copied.
-- [ ] **Step 2: Ask the user to confirm creating the public repos and pushing.** Then run:
+- [x] **Step 2: Ask the user to confirm creating the public repos and pushing.** Then run:
   ```bash
   gh repo create GUP-SO/xcf-quicklook --public --source . --remote origin --description "Quick Look previews and Finder thumbnails for GIMP XCF files on macOS" --homepage "https://github.com/GUP-SO/xcf-quicklook"
   git push -u origin main
