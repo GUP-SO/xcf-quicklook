@@ -105,7 +105,14 @@ ditto -c -k --keepParent "$APP" "$ZIP"
 
 # 13. Disk image.
 DMG="$REL/XCF-Quick-Look-$VERSION.dmg"
-hdiutil create -volname "$APP_NAME" -srcfolder "$APP" -ov -format UDZO "$DMG"
+# Staging folder: the app plus an "Applications" link, so users can drag the app onto it.
+DMG_STAGE="$REL/dmg-stage"
+rm -rf "$DMG_STAGE"
+mkdir -p "$DMG_STAGE"
+ditto "$APP" "$DMG_STAGE/$(basename "$APP")"
+ln -s /Applications "$DMG_STAGE/Applications"
+hdiutil create -volname "$APP_NAME" -srcfolder "$DMG_STAGE" -ov -format UDZO "$DMG"
+rm -rf "$DMG_STAGE"
 
 # Sign the dmg with the Developer ID identity of our team, before notarizing.
 DMG_IDENTITY="$(grep "Developer ID Application" <<<"$IDENTITIES" | grep "($TEAM_ID)" | head -n 1 | sed -n -E 's/^[[:space:]]*[0-9]+\)[[:space:]]+([0-9A-F]+)[[:space:]].*/\1/p')"
