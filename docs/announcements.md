@@ -50,13 +50,15 @@ PR description:
 
 ## 3. Comment on GIMP issue #688 (gitlab.gnome.org, requires a GNOME GitLab login)
 
-Check the issue's current state first and only post if it is still about Quick Look/thumbnail support for XCF on macOS. Keep it short and clearly mark it as a third-party tool.
+Issue #688 "Create Quicklook plug-in for OS X" (https://gitlab.gnome.org/GNOME/gimp/-/work_items/688) is open with the Help Wanted label. Read the latest comments first and only post if nobody has started on it in the meantime. Keep it short and clearly mark it as a third-party tool.
 
 > For anyone landing here looking for XCF previews in macOS Finder: I wrote a small third-party Quick Look extension that shows Finder thumbnails and space-bar previews for .xcf files on macOS 13+ (it works on Sequoia and Tahoe, where old .qlgenerator plugins no longer load). It is free and MIT licensed, notarized, and installs with `brew install --cask gup-so/tap/xcf-quicklook`.
 >
 > https://github.com/GUP-SO/xcf-quicklook
 >
 > It renders the layer stack itself (layers, masks, groups, common blend modes, 8/16/32-bit and float precisions) and does not use GIMP code. Known limitations are listed in the README, for example GIMP 3 non-destructive filters are not applied. It is not an official GIMP project. Bug reports with sample files are welcome.
+>
+> If the GIMP team would be interested in shipping something like this inside the macOS GIMP.app bundle, I'm happy to discuss it; the code is MIT, so it is GPL-compatible.
 
 ---
 
