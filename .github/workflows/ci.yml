@@ -15,11 +15,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-and-test:
+  test:
     # Pinned images (not macos-latest) so Xcode/SDK changes never land unannounced.
     #  - xcode-27: macOS 27 + Xcode 27, the toolchain releases are built with (GitHub "public preview" image).
     #  - macos-26: stable macOS 26 + Xcode 26.x, for contributors on the current stable Xcode.
-    name: build-and-test (${{ matrix.runner }})
+    name: test (${{ matrix.runner }})
     strategy:
       fail-fast: false
       matrix:
@@ -46,3 +46,16 @@ jobs:
 
       - name: Build (unsigned)
         run: xcodebuild -scheme XCFQuickLook -configuration Release -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+
+  # Single required status check for the "Protect main" ruleset: it passes only when every matrix
+  # runner passed, so the ruleset does not need editing when runners change. `if: always()` makes it
+  # report (and fail) when a runner fails or is cancelled, instead of being skipped.
+  build-and-test:
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require all runners to pass
+        run: |
+          echo "matrix result: ${{ needs.test.result }}"
+          test "${{ needs.test.result }}" = "success"
