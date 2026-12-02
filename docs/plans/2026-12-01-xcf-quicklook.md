@@ -828,7 +828,7 @@ xcf-quicklook/
   gh repo create GUP-SO/homebrew-tap --public --description "Homebrew casks by GUP-SO" --add-readme
   ```
   Expected: CI runs green (`gh run watch`).
-- [ ] **Step 3: Release.** With the user's go-ahead, run `scripts/release.sh 0.1.0` and answer `y`. Verify `brew install --cask gup-so/tap/xcf-quicklook` on this Mac (remove the dev copy from `/Applications` first) and `qlmanage -t` on a fixture.
+- [x] **Step 3: Release.** With the user's go-ahead, run `scripts/release.sh 0.1.0` and answer `y`. Verify `brew install --cask gup-so/tap/xcf-quicklook` on this Mac (remove the dev copy from `/Applications` first) and `qlmanage -t` on a fixture.
 - [ ] **Step 4: Findability (each item needs the user's go-ahead; draft the text for the user to approve).**
   - PR adding XCF Quick Look to `sindresorhus/quick-look-plugins`. Read its contributing guidelines first.
   - PR adding it to `haokaiyang/Mac-QuickLook`.
