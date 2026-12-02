@@ -17,13 +17,15 @@ concurrency:
 jobs:
   test:
     # Pinned images (not macos-latest) so Xcode/SDK changes never land unannounced.
-    #  - xcode-27: macOS 27 + Xcode 27, the toolchain releases are built with (GitHub "public preview" image).
     #  - macos-26: stable macOS 26 + Xcode 26.x, for contributors on the current stable Xcode.
+    # The xcode-27 preview image was dropped: it often got no runner assigned. Xcode 27 is still
+    # covered by scripts/release.sh, which runs the full test suite with it before every release.
+    # Add a macos-27 entry once GitHub makes that image generally available.
     name: test (${{ matrix.runner }})
     strategy:
       fail-fast: false
       matrix:
-        runner: [xcode-27, macos-26]
+        runner: [macos-26]
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
