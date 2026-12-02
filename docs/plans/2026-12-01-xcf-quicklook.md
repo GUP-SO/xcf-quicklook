@@ -113,8 +113,8 @@ xcf-quicklook/
 
 **Security flag:** none
 
-- [ ] **Step 1: Install tools.** Run `brew install xcodegen`. GIMP 3.2.8 is already installed at `/Applications/GIMP.app` (console binary `Contents/MacOS/gimp-console`); do not reinstall it. Verify: `xcodegen --version` prints a version; `ls /Applications/GIMP.app` succeeds.
-- [ ] **Step 2: Write files.**
+- [x] **Step 1: Install tools.** Run `brew install xcodegen`. GIMP 3.2.8 is already installed at `/Applications/GIMP.app` (console binary `Contents/MacOS/gimp-console`); do not reinstall it. Verify: `xcodegen --version` prints a version; `ls /Applications/GIMP.app` succeeds.
+- [x] **Step 2: Write files.**
   - `LICENSE`: standard MIT text, `Copyright (c) 2026 GUP-SO`.
   - `.gitignore`: `.DS_Store`, `build/`, `.build/`, `*.xcodeproj/`, `xcuserdata/`, `Configs/Local.xcconfig`, `DerivedData/`, `.superpowers/`, `project-map.md`, `session-log.md`, `state.md`, `known-issues.md` (keep existing lines if the file already exists).
   - `README.md` stub: title "XCF Quick Look" plus the line "Finder thumbnails and Quick Look previews for GIMP `.xcf` files on macOS. Work in progress."
@@ -122,9 +122,9 @@ xcf-quicklook/
   - `Configs/Base.xcconfig`: `MACOSX_DEPLOYMENT_TARGET = 13.0`, `ARCHS = $(ARCHS_STANDARD)`, `ENABLE_HARDENED_RUNTIME = YES`, `CODE_SIGN_STYLE = Automatic`, last line `#include? "Local.xcconfig"`.
   - `Configs/Local.xcconfig.example`: `DEVELOPMENT_TEAM = XXXXXXXXXX`.
   - `Configs/Local.xcconfig`: the real team ID. Get it from the `OU=` field of `security find-certificate -c "Apple Development" -p | openssl x509 -noout -subject`.
-- [ ] **Step 3: Write the scaffold test.** All test files in this package start with `@testable import XCFKit`, so internal types and memberwise initializers (e.g. `Limits(maxLayers: 2)`) are usable. `testErrorEquatable`: `XCTAssertEqual(XCFError.truncated, .truncated)`; `XCTAssertNotEqual(XCFError.invalidOffset(1), .invalidOffset(2))`.
-- [ ] **Step 4: Verify.** Run `swift test --package-path Packages/XCFKit`. Expected: PASS (1 test).
-- [ ] **Step 5: Commit.** `git add -A && git commit -m "chore: scaffold repository, MIT license, XCFKit package"`. Verify first with `git status` that `Configs/Local.xcconfig` is NOT staged.
+- [x] **Step 3: Write the scaffold test.** All test files in this package start with `@testable import XCFKit`, so internal types and memberwise initializers (e.g. `Limits(maxLayers: 2)`) are usable. `testErrorEquatable`: `XCTAssertEqual(XCFError.truncated, .truncated)`; `XCTAssertNotEqual(XCFError.invalidOffset(1), .invalidOffset(2))`.
+- [x] **Step 4: Verify.** Run `swift test --package-path Packages/XCFKit`. Expected: PASS (1 test).
+- [x] **Step 5: Commit.** `git add -A && git commit -m "chore: scaffold repository, MIT license, XCFKit package"`. Verify first with `git status` that `Configs/Local.xcconfig` is NOT staged.
 
 ### Task 2: Spike — extensions that paint a solid color (GO/NO-GO GATE)
 
@@ -139,15 +139,15 @@ xcf-quicklook/
 
 **Does NOT cover:** notarized/quarantined install (Task 15); real XCF rendering.
 
-- [ ] **Step 1: Find GIMP's declared identifier.** Run `plutil -convert json -o - "/Applications/GIMP.app/Contents/Info.plist" | python3 -m json.tool | grep -n -i -B3 -A12 xcf`. Record the identifier in `docs/spike-results.md`, along with whether it is exported or imported and what it conforms to. If it is not `org.gimp.xcf`, use GIMP's identifier everywhere below.
-- [ ] **Step 2: Write `project.yml`.**
+- [x] **Step 1: Find GIMP's declared identifier.** Run `plutil -convert json -o - "/Applications/GIMP.app/Contents/Info.plist" | python3 -m json.tool | grep -n -i -B3 -A12 xcf`. Record the identifier in `docs/spike-results.md`, along with whether it is exported or imported and what it conforms to. If it is not `org.gimp.xcf`, use GIMP's identifier everywhere below.
+- [x] **Step 2: Write `project.yml`.**
   - Project `XCFQuickLook`; `configFiles` Debug/Release → `Configs/Base.xcconfig`.
   - Local package `XCFKit: {path: Packages/XCFKit}`.
   - Target `XCFQuickLook`: type `application`, platform macOS, `PRODUCT_NAME: "XCF Quick Look"`, `PRODUCT_BUNDLE_IDENTIFIER: nl.gupbeheer.xcfquicklook`, `MARKETING_VERSION: 0.1.0`, `CURRENT_PROJECT_VERSION: 1`, sources `App`, `info.path: App/Info.plist`, entitlements `App/App.entitlements`, dependencies: both extension targets (embed) and package `XCFKit`.
   - Target `XCFThumbnail`: type `app-extension`, bundle id `nl.gupbeheer.xcfquicklook.thumbnail`, sources `ThumbnailExtension`, dependency package `XCFKit`, SDK frameworks `QuickLookThumbnailing.framework`.
   - Target `XCFPreview`: type `app-extension`, bundle id `nl.gupbeheer.xcfquicklook.preview`, sources `PreviewExtension`, dependency `XCFKit`, frameworks `Quartz.framework`.
   - Scheme `XCFQuickLook` builds all three.
-- [ ] **Step 3: Write the plists and entitlements (content steps).**
+- [x] **Step 3: Write the plists and entitlements (content steps).**
   - `App/Info.plist`: standard app keys plus `UTImportedTypeDeclarations` = one dict:
     - `UTTypeIdentifier` `org.gimp.xcf`
     - `UTTypeDescription` `GIMP image`
@@ -156,11 +156,11 @@ xcf-quicklook/
   - `ThumbnailExtension/Info.plist`: `NSExtension` = `{NSExtensionPointIdentifier: com.apple.quicklook.thumbnail, NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ThumbnailProvider, NSExtensionAttributes: {QLSupportedContentTypes: [org.gimp.xcf], QLThumbnailMinimumDimension: 0}}`.
   - `PreviewExtension/Info.plist`: `NSExtension` = `{NSExtensionPointIdentifier: com.apple.quicklook.preview, NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).PreviewProvider, NSExtensionAttributes: {QLSupportedContentTypes: [org.gimp.xcf], QLSupportsSearchableItems: false, QLIsDataBasedPreview: true}}`.
   - All three `.entitlements`: `com.apple.security.app-sandbox = true`. Extensions add `com.apple.security.files.user-selected.read-only = true`.
-- [ ] **Step 4: Write the spike code.**
+- [x] **Step 4: Write the spike code.**
   - `ThumbnailProvider: QLThumbnailProvider`: override `provideThumbnail(for:_:)`. Reply with `QLThumbnailReply(contextSize: request.maximumSize, currentContextDrawing: { fill the bounds with systemOrange via NSColor; return true })`.
   - `PreviewProvider: QLPreviewProvider, QLPreviewingController`: implement `providePreview(for request: QLFilePreviewRequest) async throws -> QLPreviewReply`. Return `QLPreviewReply(dataOfContentType: .png, contentSize: CGSize(width: 512, height: 512)) { _ in <PNG of a 512×512 orange square> }`.
   - `App`: a window containing `Text("XCF Quick Look")`.
-- [ ] **Step 5: Build and install.** Run:
+- [x] **Step 5: Build and install.** Run:
   ```bash
   xcodegen generate
   xcodebuild -scheme XCFQuickLook -configuration Debug -derivedDataPath build build
@@ -169,15 +169,15 @@ xcf-quicklook/
   open "/Applications/XCF Quick Look.app"
   ```
   Expected: BUILD SUCCEEDED; the app window opens.
-- [ ] **Step 6: Verify registration.** Run `pluginkit -m -v -p com.apple.quicklook.thumbnail | grep xcfquicklook` and `pluginkit -m -v -p com.apple.quicklook.preview | grep xcfquicklook`. Expected: one line each. If missing, run `pluginkit -e use -i <bundle id>` and re-check.
-- [ ] **Step 7: Verify rendering.** Save any small image from GIMP as `/tmp/spike.xcf` (via `scripts/make-fixtures.sh` once Task 3 exists, or ask the user to save one). Then:
+- [x] **Step 6: Verify registration.** Run `pluginkit -m -v -p com.apple.quicklook.thumbnail | grep xcfquicklook` and `pluginkit -m -v -p com.apple.quicklook.preview | grep xcfquicklook`. Expected: one line each. If missing, run `pluginkit -e use -i <bundle id>` and re-check.
+- [x] **Step 7: Verify rendering.** Save any small image from GIMP as `/tmp/spike.xcf` (via `scripts/make-fixtures.sh` once Task 3 exists, or ask the user to save one). Then:
   - Run `mdls -name kMDItemContentType -name kMDItemContentTypeTree /tmp/spike.xcf`.
   - Run `qlmanage -r && qlmanage -r cache && qlmanage -t -s 256 -o /tmp /tmp/spike.xcf && qlmanage -p /tmp/spike.xcf`.
 
   Expected: `/tmp/spike.xcf.png` is solid orange; the preview window shows the orange square.
-- [ ] **Step 8: Verify Finder appearance (needs the user).** Ask the user to open `/tmp` in Finder in icon view and in gallery view. Record in `docs/spike-results.md` whether the thumbnail looks like a plain image or sits inside a document frame.
-- [ ] **Step 9: Repeat Steps 6–8 with GIMP uninstalled from /Applications.** Move GIMP to `~/Desktop` temporarily; run `lsregister -f "/Applications/XCF Quick Look.app"` (path: `/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister`); move GIMP back afterwards.
-- [ ] **Step 10: GATE.** Write `docs/spike-results.md` with GO or NO-GO per check:
+- [x] **Step 8: Verify Finder appearance (needs the user).** Ask the user to open `/tmp` in Finder in icon view and in gallery view. Record in `docs/spike-results.md` whether the thumbnail looks like a plain image or sits inside a document frame.
+- [x] **Step 9: Repeat Steps 6–8 with GIMP uninstalled from /Applications.** Move GIMP to `~/Desktop` temporarily; run `lsregister -f "/Applications/XCF Quick Look.app"` (path: `/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister`); move GIMP back afterwards.
+- [x] **Step 10: GATE.** Write `docs/spike-results.md` with GO or NO-GO per check:
   - registration
   - identifier match
   - thumbnail with and without GIMP installed
@@ -185,7 +185,7 @@ xcf-quicklook/
   - Finder framing
 
   On any NO-GO, STOP and report to the user before continuing.
-- [ ] **Step 11: Commit.** `git add -A && git commit -m "spike: host app with solid-color Quick Look extensions"`
+- [x] **Step 11: Commit.** `git add -A && git commit -m "spike: host app with solid-color Quick Look extensions"`
 
 ---
 
@@ -202,8 +202,8 @@ xcf-quicklook/
 
 **Security flag:** none
 
-- [ ] **Step 1: Write `scripts/make-fixtures.sh`.** It finds the GIMP console binary (`ls /Applications/GIMP*.app/Contents/MacOS/`; use `gimp-console*` if present, else `gimp* -i`). It then runs the Python script headless with `--batch-interpreter=python-fu-eval -b "exec(open('scripts/make_fixtures.py').read())" -b "Gimp.quit()"`, writing into `Packages/XCFKit/Tests/XCFKitTests/Fixtures/`. Exit non-zero if any expected file is missing.
-- [ ] **Step 2: Write `scripts/make_fixtures.py`.** Use the GIMP 3 GI API (`gi.repository.Gimp`). Draw content only with deterministic rectangle selections + solid fills, plus linear gradient fills; no randomness. Every canvas is 150×100 unless stated, so partial tiles get exercised. Create these fixtures:
+- [x] **Step 1: Write `scripts/make-fixtures.sh`.** It finds the GIMP console binary (`ls /Applications/GIMP*.app/Contents/MacOS/`; use `gimp-console*` if present, else `gimp* -i`). It then runs the Python script headless with `--batch-interpreter=python-fu-eval -b "exec(open('scripts/make_fixtures.py').read())" -b "Gimp.quit()"`, writing into `Packages/XCFKit/Tests/XCFKitTests/Fixtures/`. Exit non-zero if any expected file is missing.
+- [x] **Step 2: Write `scripts/make_fixtures.py`.** Use the GIMP 3 GI API (`gi.repository.Gimp`). Draw content only with deterministic rectangle selections + solid fills, plus linear gradient fills; no randomness. Every canvas is 150×100 unless stated, so partial tiles get exercised. Create these fixtures:
 
   | Name | Content |
   |---|---|
@@ -226,8 +226,8 @@ xcf-quicklook/
   | `group-bottom-multiply` | A group whose bottommost child is in multiply mode |
   | `large` | 5000×4000 RGB, 2 layers of flat-color rectangles (keeps the file small). Write only `.xcf`; no PNG needed. |
 
-- [ ] **Step 3: Run and verify.** Run `scripts/make-fixtures.sh`. Expected: exit 0. For each name, `head -c 13 NAME.xcf` prints `gimp xcf ` followed by a version tag. Write `Fixtures/README.md` listing each fixture's version tag (`head -c 13 Fixtures/*.xcf`) and how to regenerate.
-- [ ] **Step 4: Commit.** `git add -A && git commit -m "test: GIMP-generated XCF fixtures with reference PNGs"`
+- [x] **Step 3: Run and verify.** Run `scripts/make-fixtures.sh`. Expected: exit 0. For each name, `head -c 13 NAME.xcf` prints `gimp xcf ` followed by a version tag. Write `Fixtures/README.md` listing each fixture's version tag (`head -c 13 Fixtures/*.xcf`) and how to regenerate.
+- [x] **Step 4: Commit.** `git add -A && git commit -m "test: GIMP-generated XCF fixtures with reference PNGs"`
 
 ### Task 4: ByteReader and Limits
 
@@ -243,7 +243,7 @@ xcf-quicklook/
 
 **Security flag:** security (all untrusted-input access goes through this type)
 
-- [ ] **Step 1: Write failing tests.**
+- [x] **Step 1: Write failing tests.**
   - `testU32BigEndian`: bytes `[0x00,0x00,0x01,0x02]` → `u32() == 258`.
   - `testI32Negative`: `[0xFF,0xFF,0xFF,0xFE]` → `-2`.
   - `testF32`: bytes of big-endian `0.5` → `0.5`.
@@ -255,10 +255,10 @@ xcf-quicklook/
   - `testHugeStringLength`: length `0xFFFFFFFF` → throws `.truncated` (no allocation).
   - `testSeekOutOfRange`: `seek(to: count + 1)` throws `.invalidOffset(count + 1)`.
   - `testNegativePointer64`: high bit set → throws `.invalidOffset`.
-- [ ] **Step 2: Run.** `swift test --package-path Packages/XCFKit --filter ByteReaderTests`. Expected: FAIL (types missing).
-- [ ] **Step 3: Implement** both files. Use overflow-checked `offset + n` via `addingReportingOverflow`. A pointer that is > `Int.max` or > `count` throws `.invalidOffset`. Invalid UTF-8 decodes lossily.
-- [ ] **Step 4: Run tests.** Expected: PASS.
-- [ ] **Step 5: Commit.** `git commit -am "feat(XCFKit): bounds-checked ByteReader and limits"` (add the new files first).
+- [x] **Step 2: Run.** `swift test --package-path Packages/XCFKit --filter ByteReaderTests`. Expected: FAIL (types missing).
+- [x] **Step 3: Implement** both files. Use overflow-checked `offset + n` via `addingReportingOverflow`. A pointer that is > `Int.max` or > `count` throws `.invalidOffset`. Invalid UTF-8 decodes lossily.
+- [x] **Step 4: Run tests.** Expected: PASS.
+- [x] **Step 5: Commit.** `git commit -am "feat(XCFKit): bounds-checked ByteReader and limits"` (add the new files first).
 
 ### Task 5: Header, properties and test builder
 
@@ -280,7 +280,7 @@ xcf-quicklook/
 
 **Does NOT cover:** CinePaint versions (tag `v100`+) → `.unsupportedVersion`. Versions above 26 are parsed best-effort, not rejected.
 
-- [ ] **Step 1: Write the test helper `XCFBuilder`.**
+- [x] **Step 1: Write the test helper `XCFBuilder`.**
   - Init: `init(version: Int, width: Int, height: Int, baseType: BaseType = .rgb, precisionCode: UInt32? = nil, compression: Compression = .rle)`.
   - Methods:
     - `addImageProperty(type: UInt32, payload: [UInt8], declaredLength: UInt32? = nil)`
@@ -293,7 +293,7 @@ xcf-quicklook/
     - Writes the effect-pointer terminator when `version >= 20`.
     - Writes tiles uncompressed or RLE. For RLE, use literal runs only: opcode `256 - n` followed by `n` bytes, n ≤ 128, one stream per byte position.
     - Writes no dummy levels (hierarchy = level pointer + 0).
-- [ ] **Step 2: Write failing tests.**
+- [x] **Step 2: Write failing tests.**
   - `testRejectsNonXCF`: `Data("hello world!!".utf8)` throws `.notXCF`.
   - `testVersionTags`:
     - "file" → 0; "v003" → 3; "v011" → 11; "v026" → 26.
@@ -316,8 +316,8 @@ xcf-quicklook/
   - `testDuplicatePropertyLaterWins`: two compression properties `[1]`, then `[2]` → `.zlib`.
   - `testDimensionLimit`: width 300_000 throws `.limitExceeded`.
   - `testZeroDimension`: width 0 throws `.corrupt`.
-- [ ] **Step 3: Run.** `swift test --package-path Packages/XCFKit --filter DocumentTests`. Expected: FAIL.
-- [ ] **Step 4: Implement.** Header layout: 9 bytes `gimp xcf `, 4-byte version tag, `0`, then width, height, base_type, then precision (version ≥ 4). Then the image property list, then the layer pointer list (store the offsets for Task 6), then the channel list (ignored). Pointer size is 8 when version ≥ 11. Property parsing:
+- [x] **Step 3: Run.** `swift test --package-path Packages/XCFKit --filter DocumentTests`. Expected: FAIL.
+- [x] **Step 4: Implement.** Header layout: 9 bytes `gimp xcf `, 4-byte version tag, `0`, then width, height, base_type, then precision (version ≥ 4). Then the image property list, then the layer pointer list (store the offsets for Task 6), then the channel list (ignored). Pointer size is 8 when version ≥ 11. Property parsing:
   - Read `type`, `length`.
   - For property IDs with fixed native payloads, read the native size and ignore `length`. Native sizes:
     - 4 bytes: 6 opacity, 33 float opacity, 8 visible, 11 apply mask, 7 mode, 35/36/37 composite mode/space/blend space
@@ -329,8 +329,8 @@ xcf-quicklook/
   - 30 item path is a list of `length/4` uint32s.
   - Everything else: skip `length` bytes.
   - `0` ends the list.
-- [ ] **Step 5: Run tests.** Expected: PASS.
-- [ ] **Step 6: Commit.** `git add -A && git commit -m "feat(XCFKit): parse header, precision and property lists"`
+- [x] **Step 5: Run tests.** Expected: PASS.
+- [x] **Step 6: Commit.** `git add -A && git commit -m "feat(XCFKit): parse header, precision and property lists"`
 
 ### Task 6: Layer tree
 
@@ -350,7 +350,7 @@ xcf-quicklook/
 
 **Does NOT cover:** effects (pointer list read and ignored); channels outside masks; floating selections are parsed but flagged (the renderer skips them).
 
-- [ ] **Step 1: Write failing tests** (using `XCFBuilder`).
+- [x] **Step 1: Write failing tests** (using `XCFBuilder`).
   - `testSingleLayerProperties`: layer "bg" 10×8, type 1, offset (−3, 4), opacity 128, mode 28, visible.
     - x == −3, y == 4, opacity ≈ 128/255 (±0.001), mode 28, `hasAlpha`.
     - `hierarchy.tileOffsets.count == 1`.
@@ -372,8 +372,8 @@ xcf-quicklook/
   - `testLayerPointerPastEnd`: layer pointer = data.count + 10 throws `.invalidOffset`.
   - `testHierarchyBppMismatch`: hierarchy bpp 3 for an RGBA 8-bit layer throws `.corrupt`.
   - `testFixturesParse`: every `Fixtures/*.xcf` parses without throwing. `rgb8-two-layers` has 2 roots with the top layer at offset (−20, 50); `group-nested` contains a group inside a group.
-- [ ] **Step 2: Run** `swift test --package-path Packages/XCFKit --filter DocumentTests`. Expected: the new tests FAIL.
-- [ ] **Step 3: Implement.**
+- [x] **Step 2: Run** `swift test --package-path Packages/XCFKit --filter DocumentTests`. Expected: the new tests FAIL.
+- [x] **Step 3: Implement.**
   - Layer struct: width, height, type, name, properties, hptr, mptr; then the effect pointers until 0 when version ≥ 20.
   - Channel (mask) struct: width, height, name, properties, hptr.
   - Hierarchy: width, height, bpp, level pointer (ignore the dummy levels).
@@ -390,8 +390,8 @@ xcf-quicklook/
   ```
 
   Store groups in a dictionary keyed by `[UInt32]`, holding indices into a flat array. Assemble the nested structs at the end. Depth = `p.count`, checked against `maxGroupDepth`.
-- [ ] **Step 4: Run tests.** Expected: PASS.
-- [ ] **Step 5: Commit.** `git add -A && git commit -m "feat(XCFKit): parse layers, masks, hierarchies and group tree"`
+- [x] **Step 4: Run tests.** Expected: PASS.
+- [x] **Step 5: Commit.** `git add -A && git commit -m "feat(XCFKit): parse layers, masks, hierarchies and group tree"`
 
 ### Task 7: Tile decoding
 
@@ -408,7 +408,7 @@ xcf-quicklook/
 
 **Security flag:** security
 
-- [ ] **Step 1: Write failing tests.**
+- [x] **Step 1: Write failing tests.**
   - `testTileRects`: 150×100 → index 2 = (128, 0, 22, 64); index 5 = (128, 64, 22, 36).
   - `testRLEShortRun`: bpp 1, 4 px, stream `[3, 0x7F]` → `[0x7F ×4]`.
   - `testRLELongRun`: bpp 1, 300 px (a 20×15 tile): `[127, 0x01, 0x2C, 0x09]` → 300 × `0x09`.
@@ -421,14 +421,14 @@ xcf-quicklook/
   - `testZlibWrongSize`: decompressed length ≠ expected → `.corrupt`.
   - `testRaw`: uncompressed tile → identical bytes.
   - `testFixtureTileDecodes`: decode all tiles of every layer in `rgb8-two-layers` and `float-linear` without throwing.
-- [ ] **Step 2: Run** `swift test --package-path Packages/XCFKit --filter TileDecoderTests`. Expected: FAIL.
-- [ ] **Step 3: Implement.**
+- [x] **Step 2: Run** `swift test --package-path Packages/XCFKit --filter TileDecoderTests`. Expected: FAIL.
+- [x] **Step 3: Implement.**
   - Encoded tile bounds: `[offset_i, offset_{i+1})`, or `[offset_last, tileDataEnd)` for the last tile.
   - RLE: per-byte-plane streams as in the spec (opcodes 0–126, 127, 128, 129–255); write into an interleaved output at `pixel*bpp + plane`.
   - zlib: `uncompress` from `libz` into a buffer of the exact expected size; require `Z_OK` and an exact length.
   - Raw: copy `w*h*bpp` bytes.
-- [ ] **Step 4: Run tests.** Expected: PASS.
-- [ ] **Step 5: Commit.** `git add -A && git commit -m "feat(XCFKit): raw, RLE and zlib tile decoding"`
+- [x] **Step 4: Run tests.** Expected: PASS.
+- [x] **Step 5: Commit.** `git add -A && git commit -m "feat(XCFKit): raw, RLE and zlib tile decoding"`
 
 ### Task 8: Pixel conversion and color spaces
 
@@ -447,7 +447,7 @@ xcf-quicklook/
 
 **Security flag:** none
 
-- [ ] **Step 1: Write failing tests.**
+- [x] **Step 1: Write failing tests.**
   - `testSrgbRoundTrip`: for v in stride(0, 1, 0.05), `linearToSrgb(srgbToLinear(v))` ≈ v (±1e-5); `srgbToLinear(0.5)` ≈ 0.214041 (±1e-5).
   - `testHalf`:
     - 0x3C00 → 1.0; 0xC000 → −2.0; 0x7BFF → 65504
@@ -461,10 +461,10 @@ xcf-quicklook/
   - `testIndexedAlphaThreshold`: colormap `[(255,0,0)]`, pixels `[0, 127]` → alpha 0; `[0, 128]` → (1, 0, 0, 1).
   - `testIndexedOutOfRange`: index 5 with a 1-entry colormap → (0, 0, 0, 1).
   - `testMask16`: `0xFFFF` → 1.0; `0x0000` → 0.0.
-- [ ] **Step 2: Run** `swift test --package-path Packages/XCFKit --filter PixelFormatTests`. Expected: FAIL.
-- [ ] **Step 3: Implement.** Component decode by `bytesPerComponent` and `isFloat`: uint8/16/32 normalized by the max value; half via `halfToFloat`; float32/float64 from big-endian bit patterns. Apply `srgbToLinear` to color components when `!isLinear`; never to alpha. Use a 256-entry lookup table for the 8-bit gamma path.
-- [ ] **Step 4: Run tests.** Expected: PASS.
-- [ ] **Step 5: Commit.** `git add -A && git commit -m "feat(XCFKit): pixel format conversion for all precisions"`
+- [x] **Step 2: Run** `swift test --package-path Packages/XCFKit --filter PixelFormatTests`. Expected: FAIL.
+- [x] **Step 3: Implement.** Component decode by `bytesPerComponent` and `isFloat`: uint8/16/32 normalized by the max value; half via `halfToFloat`; float32/float64 from big-endian bit patterns. Apply `srgbToLinear` to color components when `!isLinear`; never to alpha. Use a 256-entry lookup table for the 8-bit gamma path.
+- [x] **Step 4: Run tests.** Expected: PASS.
+- [x] **Step 5: Commit.** `git add -A && git commit -m "feat(XCFKit): pixel format conversion for all precisions"`
 
 ### Task 9: Renderer — Normal mode with downsampling
 
@@ -485,7 +485,7 @@ xcf-quicklook/
 
 **Does NOT cover:** blend modes other than Normal; groups (rendered as Normal layers in this task: children composited into their own buffer); masks on groups (Task 11).
 
-- [ ] **Step 1: Write failing tests.**
+- [x] **Step 1: Write failing tests.**
   - `testTargetSize`:
     - 4000×2000 at max 1024 → (1024, 512)
     - 100×50 at 1024 → (100, 50) (never upscale)
@@ -504,8 +504,8 @@ xcf-quicklook/
     - `gray8`, `indexed`, `zlib` (if present)
     - every precision fixture
     - `mode-normal`, `mode-normal-legacy`
-- [ ] **Step 2: Run** `swift test --package-path Packages/XCFKit --filter "RendererTests|FixtureTests"`. Expected: FAIL.
-- [ ] **Step 3: Implement.**
+- [x] **Step 2: Run** `swift test --package-path Packages/XCFKit --filter "RendererTests|FixtureTests"`. Expected: FAIL.
+- [x] **Step 3: Implement.**
   - Target size: fit within `maxPixelSize`, never upscale, minimum 1 per side, then apply the working-bytes shrink.
   - Canvas buffer: `[SIMD4<Float>]` of the target size, linear light, premultiplied while accumulating, transparent at start.
   - Per layer, bottom to top; skip hidden, floating-selection, zero-size and fully off-canvas layers.
@@ -526,8 +526,8 @@ xcf-quicklook/
   - Target size rule: `scale = min(1, Double(maxPixelSize) / Double(max(W, H)))`, `w = max(1, Int((Double(W) * scale).rounded()))`, same for h.
   - Compositing (Normal only in this task): un-premultiply the layer pixel and multiply its alpha by `layer.opacity`. Convert backdrop and layer color into the composite space: linear when `abs(layer.compositeSpace ?? 2) == 1`, otherwise perceptual (sRGB curve). Composite with union: `oa = la + ia − la·ia; out = oa > 0 ? (la·b + ia·(1−la)·a) / oa : 0`. Convert back to linear. Task 10 later replaces this with the general mode/composite dispatch.
   - Output: convert the canvas to straight alpha and apply `linearToSrgb` → `RenderedImage`. `render` packs it into an 8-bit premultiplied `CGImage`.
-- [ ] **Step 4: Run tests.** Expected: PASS. If a precision fixture fails only on the linear-vs-perceptual compositing of a semi-transparent layer, check `PROP_COMPOSITE_SPACE` handling before loosening any tolerance.
-- [ ] **Step 5: Commit.** `git add -A && git commit -m "feat(XCFKit): downsampling renderer with Normal compositing"`
+- [x] **Step 4: Run tests.** Expected: PASS. If a precision fixture fails only on the linear-vs-perceptual compositing of a semi-transparent layer, check `PROP_COMPOSITE_SPACE` handling before loosening any tolerance.
+- [x] **Step 5: Commit.** `git add -A && git commit -m "feat(XCFKit): downsampling renderer with Normal compositing"`
 
 ### Task 10: Blend modes, composite modes and spaces
 
@@ -551,7 +551,7 @@ xcf-quicklook/
 
 **Does NOT cover:** modes outside the common set (fall back to Normal); LAB space (treated as perceptual); "from color profile" space (treated as perceptual, sRGB assumed); Dissolve (rendered as Normal).
 
-- [ ] **Step 1: Write failing tests.**
+- [x] **Step 1: Write failing tests.**
   - `testModeMapping`:
     - normal: 0, 28; 1 → normal (dissolve fallback); 2, 29 (behind) → normal
     - multiply: 3, 30; screen: 4, 31
@@ -579,8 +579,8 @@ xcf-quicklook/
     - every `mode-*` fixture except `mode-unsupported`
     - `mode-multiply-60`
     - `mode-unsupported` is only checked to render without throwing
-- [ ] **Step 2: Run** `swift test --package-path Packages/XCFKit --filter "BlendModeTests|FixtureTests"`. Expected: FAIL.
-- [ ] **Step 3: Implement.** Composite formulas (la = layer alpha × opacity × mask, ia = backdrop alpha, a = backdrop color, b = layer color, c = blend result; all straight alpha):
+- [x] **Step 2: Run** `swift test --package-path Packages/XCFKit --filter "BlendModeTests|FixtureTests"`. Expected: FAIL.
+- [x] **Step 3: Implement.** Composite formulas (la = layer alpha × opacity × mask, ia = backdrop alpha, a = backdrop color, b = layer color, c = blend result; all straight alpha):
 
   ```
   union:          oa = la + ia - la*ia ;  out = oa > 0 ? (la*(1-ia)*b + ia*(1-la)*a + la*ia*c) / oa : 0
@@ -595,10 +595,10 @@ xcf-quicklook/
   3. Convert the result back to linear for the canvas.
   4. Clamp blend results to 0…1 for legacy modes; clamp the final canvas to 0…1.
   5. `isBottommost` = this layer is the lowest visible layer of the root stack.
-- [ ] **Step 4: Run tests.** Expected: PASS.
+- [x] **Step 4: Run tests.** Expected: PASS.
 
   If a legacy fixture fails while its non-legacy twin passes: dump `compositeMode/space` from the fixture (they are stored) and check the space conversion order before changing any formula. If a formula still disagrees with GIMP, adjust it only to match the GIMP reference PNGs, and record the deviation in a comment citing the fixture name.
-- [ ] **Step 5: Commit.** `git add -A && git commit -m "feat(XCFKit): common blend modes, composite modes and spaces"`
+- [x] **Step 5: Commit.** `git add -A && git commit -m "feat(XCFKit): common blend modes, composite modes and spaces"`
 
 ### Task 11: Layer groups
 
@@ -614,20 +614,20 @@ xcf-quicklook/
 
 **Does NOT cover:** true pass-through semantics (a pass-through group renders as a Normal-mode isolated group).
 
-- [ ] **Step 1: Write failing tests.**
+- [x] **Step 1: Write failing tests.**
   - `testGroupOpacityAppliesOnce`: a group at opacity 0.5 holding one opaque black child, over white → mid-gray (≈ 0.5 alpha mix in the group's composite space), not 0.25.
   - `testHiddenGroupHidesChildren`.
   - `testGroupMask`: a group mask `[0, 255]` behaves like a layer mask on the group result.
   - `testNestedDepthRecursion`: a 3-deep group renders.
   - `FixtureTests` at MAE ≤ 2.0 / maxDelta ≤ 16: `group-basic`, `group-nested`, `group-mask`, `group-bottom-multiply`.
   - `group-passthrough`: compare at MAE ≤ 6.0 / maxDelta ≤ 64. Pass-through is a documented approximation; the test asserts only that it is close.
-- [ ] **Step 2: Run** `swift test --package-path Packages/XCFKit --filter "RendererTests|FixtureTests"`. Expected: the new tests FAIL.
-- [ ] **Step 3: Implement.**
+- [x] **Step 2: Run** `swift test --package-path Packages/XCFKit --filter "RendererTests|FixtureTests"`. Expected: the new tests FAIL.
+- [x] **Step 3: Implement.**
   - A group renders its children (bottom-to-top, recursively) into a fresh transparent target-size buffer using the same compositing.
   - The result is then treated as the group's layer buffer: apply the group mask (mask positioned at the group's offsets and size), the group opacity and the group mode.
   - If `group-bottom-multiply` fails, apply the bottommost-forced-Normal rule per stack (each group too) instead of root-only, and keep whichever matches the fixture.
-- [ ] **Step 4: Run tests.** Expected: PASS.
-- [ ] **Step 5: Commit.** `git add -A && git commit -m "feat(XCFKit): render nested layer groups and group masks"`
+- [x] **Step 4: Run tests.** Expected: PASS.
+- [x] **Step 5: Commit.** `git add -A && git commit -m "feat(XCFKit): render nested layer groups and group masks"`
 
 ### Task 12: Robustness and performance
 
@@ -641,14 +641,14 @@ xcf-quicklook/
 
 **Security flag:** security
 
-- [ ] **Step 1: Write the tests.**
+- [x] **Step 1: Write the tests.**
   - `testTruncationNeverCrashes`: for each fixture except `large`, for every prefix length in `stride(from: 0, to: count, by: max(1, count/200))`, `try? XCFRenderer(document: XCFDocument(data: prefix)).renderPixels(maxPixelSize: 64)` returns or throws.
   - `testMutationFuzz`: seeded generator (`SplitMix64(seed: 0xC0FFEE)`), 2,000 iterations over the fixtures except `large`. Each iteration flips 1–8 random bytes, then parses + renders at 64 px inside `try?`. Must complete.
   - `testHugeDeclaredDimensions`: the builder sets a 200_000×200_000 canvas with one 1×1 layer → parse OK, render at 256 completes in < 1 s.
   - `testLargeFixturePerformance`: `large.xcf` at maxPixelSize 512 completes in < 3 s (Release: run with `-c release`). Use `measure(metrics: [XCTMemoryMetric(), XCTClockMetric()])` for reporting.
-- [ ] **Step 2: Run** `swift test --package-path Packages/XCFKit -c release --filter RobustnessTests`. Expected: PASS. Any crash (trap) is a bug: fix it in source with a throwing check. Add the failing input as a named regression test in `RobustnessTests` before fixing.
-- [ ] **Step 3: Run the full suite.** `swift test --package-path Packages/XCFKit`. Expected: all PASS.
-- [ ] **Step 4: Commit.** `git add -A && git commit -m "test(XCFKit): truncation and mutation fuzzing, performance budget"`
+- [x] **Step 2: Run** `swift test --package-path Packages/XCFKit -c release -Xswiftc -enable-testing --filter RobustnessTests`. Expected: PASS. Any crash (trap) is a bug: fix it in source with a throwing check. Add the failing input as a named regression test in `RobustnessTests` before fixing.
+- [x] **Step 3: Run the full suite.** `swift test --package-path Packages/XCFKit`. Expected: all PASS.
+- [x] **Step 4: Commit.** `git add -A && git commit -m "test(XCFKit): truncation and mutation fuzzing, performance budget"`
 
 ---
 
@@ -668,12 +668,12 @@ xcf-quicklook/
 
 **Security flag:** none
 
-- [ ] **Step 1: Write failing tests.**
+- [x] **Step 1: Write failing tests.**
   - `testImageFromURL`: the `rgb8-two-layers` fixture URL at 64 → a CGImage 64×43 (aspect-fit of 150×100).
   - `testPNGData`: the output begins with the bytes `89 50 4E 47`.
   - `testMissingFileThrows`: a nonexistent URL throws.
-- [ ] **Step 2: Run** `swift test --package-path Packages/XCFKit --filter RendererTests`. Expected: FAIL. Then implement `QuickLookSupport.swift` (PNG via `CGImageDestinationCreateWithData`, type `public.png`) and re-run. Expected: PASS.
-- [ ] **Step 3: Implement the extensions.**
+- [x] **Step 2: Run** `swift test --package-path Packages/XCFKit --filter RendererTests`. Expected: FAIL. Then implement `QuickLookSupport.swift` (PNG via `CGImageDestinationCreateWithData`, type `public.png`) and re-run. Expected: PASS.
+- [x] **Step 3: Implement the extensions.**
   - Thumbnail:
     - `maxPixelSize = Int(max(request.maximumSize.width, request.maximumSize.height) * request.scale)`
     - Render with `XCFQuickLook.image`.
@@ -683,7 +683,7 @@ xcf-quicklook/
   - Preview:
     - Render at 2048.
     - `QLPreviewReply(dataOfContentType: .png, contentSize: CGSize(width: image.width, height: image.height)) { _ in try XCFQuickLook.pngData(image) }`
-- [ ] **Step 4: Build, install and verify end-to-end.**
+- [x] **Step 4: Build, install and verify end-to-end.**
   ```bash
   xcodegen generate
   xcodebuild -scheme XCFQuickLook -configuration Debug -derivedDataPath build build
@@ -696,8 +696,8 @@ xcf-quicklook/
   qlmanage -p Packages/XCFKit/Tests/XCFKitTests/Fixtures/rgb8-two-layers.xcf
   ```
   Expected: 5 PNGs in `build/ql/` that match the reference PNGs when you look at them; the preview window shows the image.
-- [ ] **Step 5: Corrupt-file check.** Run `head -c 200 Fixtures/rgb8-two-layers.xcf > /tmp/broken.xcf; qlmanage -t -o build/ql /tmp/broken.xcf`. Expected: no thumbnail produced, no crash report in `~/Library/Logs/DiagnosticReports/` mentioning `XCFThumbnail`.
-- [ ] **Step 6: Commit.** `git add -A && git commit -m "feat: render XCF files in Quick Look thumbnail and preview extensions"`
+- [x] **Step 5: Corrupt-file check.** Run `head -c 200 Fixtures/rgb8-two-layers.xcf > /tmp/broken.xcf; qlmanage -t -o build/ql /tmp/broken.xcf`. Expected: no thumbnail produced, no crash report in `~/Library/Logs/DiagnosticReports/` mentioning `XCFThumbnail`.
+- [x] **Step 6: Commit.** `git add -A && git commit -m "feat: render XCF files in Quick Look thumbnail and preview extensions"`
 
 ### Task 14: Host app UI and icon
 
@@ -711,7 +711,7 @@ xcf-quicklook/
 
 **Security flag:** none
 
-- [ ] **Step 1: Write the UI (content step).** A single window, about 480 wide. Contents:
+- [x] **Step 1: Write the UI (content step).** A single window, about 480 wide. Contents:
   - The app icon and the title "XCF Quick Look".
   - Text: "Adds Finder thumbnails and Quick Look previews for GIMP .xcf files."
   - A status row:
@@ -719,14 +719,14 @@ xcf-quicklook/
     - Otherwise: "Installed. Select an .xcf file in Finder and press Space."
   - A section "Previews not showing?" with the steps "Open System Settings → General → Login Items & Extensions → Quick Look and enable XCF Quick Look", plus a button "Open Extensions Settings" that opens `x-apple.systempreferences:com.apple.ExtensionsPreferences`.
   - A footer link "Source code & help" → `https://github.com/GUP-SO/xcf-quicklook`, and the version from `CFBundleShortVersionString`.
-- [ ] **Step 2: Make the icon.** `scripts/make-icon.swift` draws, using CoreGraphics:
+- [x] **Step 2: Make the icon.** `scripts/make-icon.swift` draws, using CoreGraphics:
   - A rounded-square canvas-colored background.
   - A stack of three offset translucent "layer" rectangles (orange, teal, slate).
   - The text "XCF" in bold.
 
   It writes 16, 32, 64, 128, 256, 512 and 1024 px PNGs plus `Contents.json` into the appiconset. No GIMP logo or Wilber. Run `swift scripts/make-icon.swift App/Assets.xcassets/AppIcon.appiconset`.
-- [ ] **Step 3: Build and check.** `xcodegen generate && xcodebuild -scheme XCFQuickLook -configuration Debug -derivedDataPath build build`. Expected: BUILD SUCCEEDED. Install it, open it, and screenshot the window (`screencapture -l` or ask the user) for README use.
-- [ ] **Step 4: Commit.** `git add -A && git commit -m "feat: host app with setup instructions and app icon"`
+- [x] **Step 3: Build and check.** `xcodegen generate && xcodebuild -scheme XCFQuickLook -configuration Debug -derivedDataPath build build`. Expected: BUILD SUCCEEDED. Install it, open it, and screenshot the window (`screencapture -l` or ask the user) for README use.
+- [x] **Step 4: Commit.** `git add -A && git commit -m "feat: host app with setup instructions and app icon"`
 
 ---
 
@@ -743,7 +743,7 @@ xcf-quicklook/
 
 **Security flag:** security (signing and notarization credentials)
 
-- [ ] **Step 1: Write `ci.yml`.**
+- [x] **Step 1: Write `ci.yml`.**
   - Triggers: push + pull_request.
   - Job on `macos-15`:
     1. checkout
@@ -751,8 +751,8 @@ xcf-quicklook/
     3. `brew install xcodegen`
     4. `xcodegen generate`
     5. `xcodebuild -scheme XCFQuickLook -configuration Release -derivedDataPath build CODE_SIGNING_ALLOWED=NO build`
-- [ ] **Step 2: Write `ExportOptions.plist`.** `method` = `developer-id`, `signingStyle` = `automatic`; omit `teamID` (it comes from `Local.xcconfig` via the archive).
-- [ ] **Step 3: Write `scripts/release.sh`** (`set -euo pipefail`). Steps:
+- [x] **Step 2: Write `ExportOptions.plist`.** `method` = `developer-id`, `signingStyle` = `automatic`; omit `teamID` (it comes from `Local.xcconfig` via the archive).
+- [x] **Step 3: Write `scripts/release.sh`** (`set -euo pipefail`). Steps:
   1. Require arg `VERSION` matching `^[0-9]+\.[0-9]+\.[0-9]+$` and equal to `MARKETING_VERSION` in `project.yml`.
   2. Require a clean git tree and the current branch `main`.
   3. Require the Developer ID identity: `security find-identity -v -p codesigning | grep -q "Developer ID Application"`. On failure, print instructions: Xcode → Settings → Accounts → Manage Certificates → + → Developer ID Application.
@@ -809,7 +809,7 @@ xcf-quicklook/
 
 **Security flag:** none
 
-- [ ] **Step 1: Write `README.md` (content step).** Sections in this order:
+- [x] **Step 1: Write `README.md` (content step).** Sections in this order:
   1. "XCF Quick Look", with the one-line pitch "Finder thumbnails and Quick Look previews for GIMP .xcf files on macOS 13+ (works on Sequoia and Tahoe, where old .qlgenerator plugins no longer load)."
   2. A screenshot: a Finder gallery view of the fixtures (no GIMP logo).
   3. Install: `brew install --cask gup-so/tap/xcf-quicklook`, or download the dmg from Releases; open the app once.

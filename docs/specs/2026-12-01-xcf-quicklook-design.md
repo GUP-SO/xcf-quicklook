@@ -43,7 +43,7 @@ or xcftools code (GPL, incompatible with MIT).
 ### Non-goals (v1) — documented in README as known limitations
 - GIMP 3 non-destructive filters/effects (stored separately from layer pixels): not applied.
 - Blend modes outside the common set (HSV/LCh modes, Dodge/Burn, Divide, Grain, etc.): rendered as Normal.
-- Pass-through groups: composited as Normal-mode groups.
+- Pass-through groups with opacity < 100% or a group mask: composited as isolated Normal-mode groups (approximation). Pass-through groups at full opacity without a mask are rendered exactly (children composited directly into the parent stack).
 - Exact color management: composite/blend space properties honored only where cheap; ICC profiles ignored (output treated as sRGB).
 - Channels, paths, guides, selections, text/vector metadata: ignored (layers' stored pixels are used).
 - Delta-encoded zlib or unknown compression: file reported unsupported → Finder default icon.

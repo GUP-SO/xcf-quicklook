@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  # Feature branches are tested through their pull request; only main is tested on push.
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer commit on the same branch / pull request cancels older runs that are still queued or running.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    # Pinned images (not macos-latest) so Xcode/SDK changes never land unannounced.
+    #  - xcode-27: macOS 27 + Xcode 27, the toolchain releases are built with (GitHub "public preview" image).
+    #  - macos-26: stable macOS 26 + Xcode 26.x, for contributors on the current stable Xcode.
+    name: test (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [xcode-27, macos-26]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show Xcode version (runner default)
+        run: xcodebuild -version
+
+      - name: Test XCFKit (debug)
+        run: swift test --package-path Packages/XCFKit
+
+      - name: Test XCFKit robustness and fixtures (release)
+        # Large-fixture tests only run in release mode.
+        run: swift test --package-path Packages/XCFKit -c release -Xswiftc -enable-testing --filter "RobustnessTests|FixtureTests|ParseLimitsTests"
+
+      - name: Install xcodegen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build (unsigned)
+        run: xcodebuild -scheme XCFQuickLook -configuration Release -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+
+  # Single required status check for the "Protect main" ruleset: it passes only when every matrix
+  # runner passed, so the ruleset does not need editing when runners change. `if: always()` makes it
+  # report (and fail) when a runner fails or is cancelled, instead of being skipped.
+  build-and-test:
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require all runners to pass
+        run: |
+          echo "matrix result: ${{ needs.test.result }}"
+          test "${{ needs.test.result }}" = "success"
