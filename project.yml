@@ -28,7 +28,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationCategoryType: public.app-category.graphics-design
         LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
-        NSHumanReadableCopyright: Copyright © 2026 GUP-SO. MIT License.
+        NSHumanReadableCopyright: Copyright © 2026 GUP Beheer B.V. MIT License.
         UTImportedTypeDeclarations:
           - UTTypeIdentifier: org.gimp.xcf
             UTTypeDescription: GIMP image

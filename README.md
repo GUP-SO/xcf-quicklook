@@ -88,6 +88,6 @@ The decoder lives in `Packages/XCFKit`, a dependency-free Swift package that tre
 
 ## License
 
-[MIT](LICENSE) © GUP-SO. Free to use, modify and redistribute.
+[MIT](LICENSE) © GUP Beheer B.V. Free to use, modify and redistribute.
 
 Not affiliated with the GIMP project. GIMP is a trademark of its respective owners.
