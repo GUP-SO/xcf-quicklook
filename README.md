@@ -86,6 +86,8 @@ open XCFQuickLook.xcodeproj
 
 The decoder lives in `Packages/XCFKit`, a dependency-free Swift package that treats every XCF file as untrusted input.
 
+This project was developed with AI assistance (Claude); all code is reviewed and tested, and the decoder is written from the public XCF specification.
+
 ## License
 
 [MIT](LICENSE) © GUP Beheer B.V. Free to use, modify and redistribute.
